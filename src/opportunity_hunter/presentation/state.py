@@ -1,0 +1,43 @@
+"""One initialization point for transient UI state."""
+
+from datetime import date, datetime, time
+from zoneinfo import ZoneInfo
+
+import streamlit as st
+
+from opportunity_hunter.infrastructure.web_store import WebSettings, WebStore
+
+
+def initialize() -> WebStore:
+    defaults = {
+        "scenario_date": date(2026, 11, 28),
+        "selected_opportunity": None,
+        "detail_origin": "discover",
+        "flash": None,
+        "editor_loaded": False,
+    }
+    for key, value in defaults.items():
+        st.session_state.setdefault(key, value)
+    settings = WebSettings.from_environment()
+    identity = (str(settings.database_path.resolve()), str(settings.fixture_path.resolve()))
+    store = WebStore(settings)
+    if st.session_state.get("initialized_store") != identity:
+        store.initialize()
+        st.session_state["initialized_store"] = identity
+    return store
+
+
+def current_store() -> WebStore:
+    return WebStore(WebSettings.from_environment())
+
+
+def scenario_time() -> datetime:
+    return datetime.combine(
+        st.session_state["scenario_date"], time(20, 30), tzinfo=ZoneInfo("Asia/Kolkata")
+    )
+
+
+def flash_message() -> None:
+    message = st.session_state.pop("flash", None)
+    if message:
+        st.success(message, icon=":material/check_circle:")

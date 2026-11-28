@@ -1,0 +1,136 @@
+{
+  "id": "student-demo",
+  "display_name": "Asha Demo (synthetic)",
+  "version": 1,
+  "is_synthetic": true,
+  "goals": [
+    "internships",
+    "research conferences",
+    "learning",
+    "jobs",
+    "scholarships",
+    "hackathons"
+  ],
+  "facts": [
+    {
+      "id": "demo-country",
+      "field": "country",
+      "value": "India",
+      "evidence_type": "synthetic",
+      "evidence_ref": "fixture:student-demo#country",
+      "verification": "verified",
+      "verified_at": "2026-11-27T12:00:00+05:30"
+    },
+    {
+      "id": "demo-education_level",
+      "field": "education_level",
+      "value": "undergraduate",
+      "evidence_type": "synthetic",
+      "evidence_ref": "fixture:student-demo#education_level",
+      "verification": "verified",
+      "verified_at": "2026-11-27T12:00:00+05:30"
+    },
+    {
+      "id": "demo-field_of_study",
+      "field": "field_of_study",
+      "value": "computer science",
+      "evidence_type": "synthetic",
+      "evidence_ref": "fixture:student-demo#field_of_study",
+      "verification": "verified",
+      "verified_at": "2026-11-27T12:00:00+05:30"
+    },
+    {
+      "id": "demo-graduation_year",
+      "field": "graduation_year",
+      "value": 2027,
+      "evidence_type": "synthetic",
+      "evidence_ref": "fixture:student-demo#graduation_year",
+      "verification": "verified",
+      "verified_at": "2026-11-27T12:00:00+05:30"
+    },
+    {
+      "id": "demo-marks_percentage",
+      "field": "marks_percentage",
+      "value": 82,
+      "evidence_type": "synthetic",
+      "evidence_ref": "fixture:student-demo#marks_percentage",
+      "verification": "verified",
+      "verified_at": "2026-11-27T12:00:00+05:30"
+    },
+    {
+      "id": "demo-skills",
+      "field": "skills",
+      "value": [
+        "Python",
+        "SQL",
+        "Git"
+      ],
+      "evidence_type": "synthetic",
+      "evidence_ref": "fixture:student-demo#skills",
+      "verification": "verified",
+      "verified_at": "2026-11-27T12:00:00+05:30"
+    },
+    {
+      "id": "demo-interests",
+      "field": "interests",
+      "value": [
+        "open source",
+        "AI"
+      ],
+      "evidence_type": "synthetic",
+      "evidence_ref": "fixture:student-demo#interests",
+      "verification": "verified",
+      "verified_at": "2026-11-27T12:00:00+05:30"
+    },
+    {
+      "id": "demo-research_areas",
+      "field": "research_areas",
+      "value": [
+        "machine learning",
+        "NLP"
+      ],
+      "evidence_type": "synthetic",
+      "evidence_ref": "fixture:student-demo#research_areas",
+      "verification": "verified",
+      "verified_at": "2026-11-27T12:00:00+05:30"
+    },
+    {
+      "id": "demo-experience_months",
+      "field": "experience_months",
+      "value": 6,
+      "evidence_type": "synthetic",
+      "evidence_ref": "fixture:student-demo#experience_months",
+      "verification": "verified",
+      "verified_at": "2026-11-27T12:00:00+05:30"
+    },
+    {
+      "id": "demo-work_authorization_countries",
+      "field": "work_authorization_countries",
+      "value": [
+        "India"
+      ],
+      "evidence_type": "synthetic",
+      "evidence_ref": "fixture:student-demo#work_authorization_countries",
+      "verification": "verified",
+      "verified_at": "2026-11-27T12:00:00+05:30"
+    },
+    {
+      "id": "demo-is_student",
+      "field": "is_student",
+      "value": true,
+      "evidence_type": "synthetic",
+      "evidence_ref": "fixture:student-demo#is_student",
+      "verification": "verified",
+      "verified_at": "2026-11-27T12:00:00+05:30"
+    },
+    {
+      "id": "demo-hours_per_week",
+      "field": "hours_per_week",
+      "value": 10,
+      "evidence_type": "synthetic",
+      "evidence_ref": "fixture:student-demo#hours_per_week",
+      "verification": "verified",
+      "verified_at": "2026-11-27T12:00:00+05:30"
+    }
+  ]
+}

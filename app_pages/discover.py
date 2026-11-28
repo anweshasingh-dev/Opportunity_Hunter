@@ -1,0 +1,77 @@
+"""Opportunity browsing and evidence inspection."""
+
+import streamlit as st
+
+from opportunity_hunter.presentation.components.opportunities import render_cards, render_detail
+from opportunity_hunter.presentation.state import current_store, scenario_time
+from opportunity_hunter.presentation.view_models.catalog import (
+    AVAILABILITY_LABELS, CATEGORY_LABELS, ELIGIBILITY_LABELS, filter_matches,
+)
+
+store = current_store()
+workspace = store.load(as_of=scenario_time())
+selected = st.session_state.get("selected_opportunity")
+detail = next((item for item in workspace.matches if item.opportunity.id == selected), None)
+
+if detail and st.session_state.get("detail_origin") == "discover":
+    render_detail(detail, store, origin="discover")
+else:
+    st.caption("YOUR NEXT CHAPTER")
+    st.title("Find your next opportunity", anchor=False)
+    st.caption("Explore a path, check the evidence, and keep what matters.")
+    metrics = st.grid(4)
+    metrics.metric("Opportunities", len(workspace.matches), border=True)
+    metrics.metric("Meet recorded requirements",
+                   sum(item.evaluation.status.value == "eligible" for item in workspace.matches), border=True)
+    metrics.metric("Need a closer look",
+                   sum(item.evaluation.status.value in {"unknown", "ambiguous"} for item in workspace.matches),
+                   border=True)
+    metrics.metric("Saved", sum(item.saved for item in workspace.matches), border=True)
+    st.caption("Synthetic demo data · Results reflect your profile and the scenario date.")
+
+    query = st.text_input(
+        "Search opportunities", key="discover_query", type="search",
+        placeholder="Try Python, research, internship...",
+        persist_state="session",
+    )
+    left, middle, right = st.columns([2, 1, 1])
+    with left:
+        categories = st.multiselect(
+            "Opportunity categories", [item.value for item in CATEGORY_LABELS],
+            format_func=lambda value: CATEGORY_LABELS[value], key="discover_categories",
+            placeholder="All categories", persist_state="session",
+        )
+    with middle:
+        eligibility = st.selectbox(
+            "Eligibility", ["all", *[item.value for item in ELIGIBILITY_LABELS]],
+            format_func=lambda value: "All results" if value == "all" else ELIGIBILITY_LABELS[value],
+            key="discover_eligibility", persist_state="session",
+        )
+    with right:
+        availability = st.selectbox(
+            "Application status", ["all", *AVAILABILITY_LABELS],
+            format_func=lambda value: "All statuses" if value == "all" else AVAILABILITY_LABELS[value],
+            key="discover_availability", persist_state="session",
+        )
+    with st.container(horizontal=True, vertical_alignment="bottom"):
+        sort = st.selectbox(
+            "Sort by", ["eligibility", "title", "deadline"],
+            format_func=lambda value: {
+                "eligibility": "Eligibility first", "title": "Alphabetical", "deadline": "Closing date"
+            }[value],
+            key="discover_sort", width=220, persist_state="session",
+        )
+        limit = st.selectbox("Show up to", [6, 12, 24], key="discover_limit", width=130, persist_state="session")
+        if st.button("Record eligibility checks", icon=":material/fact_check:", key="record_checks"):
+            count = store.record_checks(as_of=scenario_time())
+            st.session_state["flash"] = f"Recorded {count} eligibility checks. View the run in Activity."
+            st.rerun()
+    results = filter_matches(
+        workspace.matches, query=query, categories=tuple(categories), eligibility=eligibility,
+        availability=availability, sort=sort,
+    )
+    st.caption(f"Showing {min(limit, len(results))} of {len(results)} matching opportunities")
+    if results:
+        render_cards(results[:limit], store, origin="discover")
+    else:
+        st.info("No opportunities match these filters. Clear a filter or try a broader search.")

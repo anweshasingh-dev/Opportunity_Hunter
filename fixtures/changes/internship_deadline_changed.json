@@ -1,0 +1,58 @@
+{
+  "id": "internship-eligible",
+  "title": "Demo Python Internship",
+  "category": "internship",
+  "provider": "Fictional Demo Provider",
+  "description": "Synthetic test listing. Not a real opportunity, vacancy, scholarship, course or conference.",
+  "is_synthetic": true,
+  "source": {
+    "id": "internship-eligible-v2",
+    "url": "https://example.org/opportunities/internship-eligible",
+    "retrieved_at": "2026-11-29T10:00:00+05:30",
+    "text": "Synthetic source for Demo Python Internship. Synthetic requirement: skills contains_all [\"Python\",\"Git\"]. Synthetic requirement: work_authorization_countries contains_any [\"India\"]. The application deadline moved earlier to 27 November."
+  },
+  "criteria": [
+    {
+      "id": "skills",
+      "label": "skills",
+      "field": "skills",
+      "operator": "contains_all",
+      "expected_value": [
+        "Python",
+        "Git"
+      ],
+      "kind": "hard",
+      "source_excerpt": "Synthetic requirement: skills contains_all [\"Python\",\"Git\"].",
+      "source_url": "https://example.org/opportunities/internship-eligible"
+    },
+    {
+      "id": "work_authorization_countries",
+      "label": "work authorization countries",
+      "field": "work_authorization_countries",
+      "operator": "contains_any",
+      "expected_value": [
+        "India"
+      ],
+      "kind": "hard",
+      "source_excerpt": "Synthetic requirement: work_authorization_countries contains_any [\"India\"].",
+      "source_url": "https://example.org/opportunities/internship-eligible"
+    }
+  ],
+  "eligibility_open_to_all": false,
+  "participation_mode": "remote",
+  "location": "Online",
+  "tags": [
+    "internship",
+    "synthetic"
+  ],
+  "deadline_policy": "fixed",
+  "deadlines": [
+    {
+      "id": "primary",
+      "label": "Primary participation deadline",
+      "kind": "application",
+      "at": "2026-11-27T23:59:00+05:30"
+    }
+  ],
+  "primary_deadline_id": "primary"
+}

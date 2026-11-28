@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=81,<82"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "opportunity-hunter"
+version = "0.1.0"
+description = "Evidence-based eligibility and tracking for education and career opportunities."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = ["pydantic>=2.12,<3", "streamlit>=1.67,<2"]
+
+[dependency-groups]
+dev = ["ty"]
+
+[project.scripts]
+opportunity-hunter = "opportunity_hunter.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"opportunity_hunter.infrastructure.persistence" = ["migrations/*.sql"]

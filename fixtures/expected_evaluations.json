@@ -1,0 +1,126 @@
+{
+  "as_of": "2026-11-28T15:00:00+00:00",
+  "profile_id": "student-demo",
+  "cases": [
+    {
+      "opportunity_id": "scholarship-eligible",
+      "status": "eligible",
+      "availability": "open"
+    },
+    {
+      "opportunity_id": "scholarship-country",
+      "status": "ineligible",
+      "availability": "open"
+    },
+    {
+      "opportunity_id": "scholarship-marks",
+      "status": "ineligible",
+      "availability": "open"
+    },
+    {
+      "opportunity_id": "scholarship-income",
+      "status": "unknown",
+      "availability": "open"
+    },
+    {
+      "opportunity_id": "scholarship-ambiguous",
+      "status": "ambiguous",
+      "availability": "open"
+    },
+    {
+      "opportunity_id": "hackathon-expired",
+      "status": "eligible",
+      "availability": "closed"
+    },
+    {
+      "opportunity_id": "hackathon-eligible",
+      "status": "eligible",
+      "availability": "open"
+    },
+    {
+      "opportunity_id": "internship-eligible",
+      "status": "eligible",
+      "availability": "open"
+    },
+    {
+      "opportunity_id": "internship-experience",
+      "status": "ineligible",
+      "availability": "open"
+    },
+    {
+      "opportunity_id": "internship-authorization",
+      "status": "ineligible",
+      "availability": "open"
+    },
+    {
+      "opportunity_id": "conference-registration",
+      "status": "eligible",
+      "availability": "open"
+    },
+    {
+      "opportunity_id": "conference-paper",
+      "status": "ineligible",
+      "availability": "open"
+    },
+    {
+      "opportunity_id": "conference-preference",
+      "status": "eligible",
+      "availability": "open"
+    },
+    {
+      "opportunity_id": "learning-open",
+      "status": "eligible",
+      "availability": "rolling"
+    },
+    {
+      "opportunity_id": "learning-hours",
+      "status": "ineligible",
+      "availability": "open"
+    },
+    {
+      "opportunity_id": "job-junior",
+      "status": "eligible",
+      "availability": "rolling"
+    },
+    {
+      "opportunity_id": "job-senior",
+      "status": "ineligible",
+      "availability": "open"
+    },
+    {
+      "opportunity_id": "job-ambiguous",
+      "status": "ambiguous",
+      "availability": "open"
+    },
+    {
+      "opportunity_id": "fellowship-eligible",
+      "status": "eligible",
+      "availability": "open"
+    },
+    {
+      "opportunity_id": "grant-income",
+      "status": "unknown",
+      "availability": "open"
+    },
+    {
+      "opportunity_id": "competition-eligible",
+      "status": "eligible",
+      "availability": "open"
+    },
+    {
+      "opportunity_id": "learning-unspecified",
+      "status": "unknown",
+      "availability": "unknown"
+    },
+    {
+      "opportunity_id": "internship-upcoming",
+      "status": "eligible",
+      "availability": "upcoming"
+    },
+    {
+      "opportunity_id": "job-unverified",
+      "status": "unknown",
+      "availability": "open"
+    }
+  ]
+}

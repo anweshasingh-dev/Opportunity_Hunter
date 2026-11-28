@@ -1,0 +1,1 @@
+"""Opportunity Hunter tests."""

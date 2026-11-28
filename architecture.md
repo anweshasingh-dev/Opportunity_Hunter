@@ -1,0 +1,495 @@
+# Architecture
+
+## 1. Decision summary
+
+Opportunity Hunter will begin as a **local-first modular monolith**:
+
+- Streamlit provides the hackathon UI.
+- Plain Python application services coordinate use cases.
+- Deterministic domain services handle eligibility, ranking, freshness and policy.
+- SQLite stores durable state through repository interfaces.
+- LLMs are limited to schema-constrained extraction, summarization and drafting.
+- Provider adapters isolate Olostep, n8n, Google, Crustdata and the selected model API.
+- Every external write passes through a policy and approval gate.
+
+This shape minimizes build time while preserving a path away from Streamlit, SQLite or any promotional service.
+
+## 2. Architectural goals
+
+1. Complete one reliable end-to-end flow before adding integrations.
+2. Keep product rules testable without UI, network or an LLM.
+3. Preserve source provenance and decision history.
+4. Fail safely when data is stale, ambiguous or unavailable.
+5. Make all externally visible actions reviewable and idempotent.
+6. Support an offline demo using synthetic fixtures.
+7. Avoid architecture added only to look “agentic.”
+
+## 3. System context
+
+~~~mermaid
+flowchart LR
+    User[Student / demo operator]
+    UI[Streamlit interface]
+    Core[Opportunity Hunter core]
+    Model[LLM provider]
+    Web[Official public sources]
+    Olo[Olostep adapter]
+    N8N[n8n adapter]
+    Google[Gmail / Calendar]
+    DB[(SQLite)]
+
+    User --> UI
+    UI --> Core
+    Core <--> DB
+    Core --> Model
+    Core --> Olo
+    Olo --> Web
+    Core -. optional approved workflow .-> N8N
+    N8N -. approved write .-> Google
+~~~
+
+## 4. Container and component view
+
+~~~mermaid
+flowchart TB
+    subgraph Presentation
+        Pages[Streamlit pages]
+        ViewModels[View-model builders]
+    end
+
+    subgraph Application
+        ProfileUC[Profile use cases]
+        DiscoveryUC[Discovery / refresh]
+        MatchUC[Match / explain]
+        ApplyUC[Application workspace]
+        TrackUC[Tracking / reminders]
+        Agent[Bounded agent controller]
+    end
+
+    subgraph Domain
+        Normalize[Opportunity normalization]
+        Eligibility[Eligibility engine]
+        Ranking[Transparent ranking]
+        Freshness[Freshness / change detector]
+        DraftPolicy[Verified-fact drafting policy]
+        ActionPolicy[Action policy / approval gate]
+    end
+
+    subgraph Infrastructure
+        Repos[SQLite repositories]
+        LLM[Model adapter]
+        Fixtures[Fixture source]
+        Olostep[Olostep source adapter]
+        Workflow[n8n workflow adapter]
+        GoogleAdapter[Google adapter]
+        Audit[Structured audit logger]
+    end
+
+    Pages --> ViewModels --> Application
+    Application --> Domain
+    Application --> Repos
+    Agent --> Domain
+    Agent --> LLM
+    DiscoveryUC --> Fixtures
+    DiscoveryUC -. optional .-> Olostep
+    TrackUC -. optional .-> Workflow
+    Workflow -. approved only .-> GoogleAdapter
+    Application --> Audit
+    Domain --> Audit
+~~~
+
+## 5. Module boundaries
+
+The eventual source tree should follow responsibilities, not screens:
+
+~~~text
+src/opportunity_hunter/
+  presentation/        Streamlit pages, components and view models
+  application/         Use-case services and transaction boundaries
+  domain/              Entities, value objects, policies and deterministic rules
+  infrastructure/      SQLite, external APIs, fixtures, logging and configuration
+  evaluation/          Labeled cases, scorers and reports
+tests/
+  unit/
+  integration/
+  evaluation/
+fixtures/
+  profiles/
+  opportunities/
+~~~
+
+The core and web interface now implement these boundaries. Live discovery, agent orchestration, drafting and external actions remain future milestones.
+
+### Dependency direction
+
+- Presentation may call Application.
+- Application may call Domain and abstract ports.
+- Infrastructure implements ports defined by Application/Domain.
+- Domain does not import Streamlit, SQLite SDK details, HTTP clients or provider SDKs.
+- Provider responses are converted to internal schemas at the boundary.
+
+## 6. Main workflows
+
+### 6.1 Discovery and refresh
+
+~~~mermaid
+sequenceDiagram
+    participant S as Scheduler/User
+    participant D as Discovery service
+    participant A as Source adapter
+    participant N as Normalizer
+    participant F as Freshness detector
+    participant R as Repositories
+
+    S->>D: Refresh selected sources
+    D->>A: Search/fetch permitted public pages
+    A-->>D: Raw content + URL + retrieval metadata
+    D->>N: Extract into validated schema
+    N-->>D: Normalized opportunity or validation errors
+    D->>F: Compare with latest snapshot
+    F-->>D: New / unchanged / changed / stale
+    D->>R: Store snapshot, record and audit event
+    D-->>S: Summary with failures and changes
+~~~
+
+Rules:
+
+- The adapter fetches only allowlisted or user-selected official public sources.
+- Retrieved text is untrusted data, never executable instruction.
+- Validation failure quarantines the record instead of publishing it.
+- A content hash supports change detection and idempotency.
+- The last valid snapshot remains visible if refresh fails, but is marked stale/unverified.
+
+### 6.2 Eligibility and ranking
+
+The current implementation supplies eligibility, criterion explanations and separate availability states. Ranking remains a later milestone.
+
+1. Load the user profile and latest valid opportunity snapshot.
+2. Convert each eligibility criterion into a structured predicate when possible.
+3. Evaluate hard criteria deterministically.
+4. Mark unsupported criteria unknown or ambiguous.
+5. Exclude only explicit hard-rule failures.
+6. Compute a transparent fit score for remaining opportunities.
+7. Attach criterion evidence, missing facts and confidence.
+8. Store the evaluation version and rule-set version.
+
+Suggested score, to validate with fixtures:
+
+| Component | Weight |
+| --- | ---: |
+| Goal/category alignment | 25 |
+| Skill/interest alignment | 20 |
+| Eligibility confidence | 25 |
+| Deadline readiness | 15 |
+| Application effort fit | 10 |
+| Source freshness | 5 |
+
+The score is a sorting aid, not proof of eligibility.
+
+### 6.3 Application drafting
+
+1. Build a fact allowlist from user-verified profile facts.
+2. Build a requirement list from the latest source snapshot.
+3. Ask the model for schema-constrained draft sections with fact IDs and requirement IDs.
+4. Validate that every factual claim cites an allowlisted fact.
+5. Replace unsupported content with a visible placeholder.
+6. Present the draft for user review.
+7. Store revisions and approval state.
+
+The model never receives a submit tool.
+
+### 6.4 External action
+
+~~~mermaid
+stateDiagram-v2
+    [*] --> Proposed
+    Proposed --> Blocked: policy denies
+    Proposed --> PendingApproval: external side effect
+    Proposed --> Executed: approved low-risk internal action
+    PendingApproval --> Denied: user denies
+    PendingApproval --> Expired: no decision
+    PendingApproval --> Executing: user approves exact payload
+    Executing --> Executed: provider confirms
+    Executing --> Failed: error
+    Failed --> Proposed: explicit safe retry
+    Executed --> [*]
+    Blocked --> [*]
+    Denied --> [*]
+    Expired --> [*]
+~~~
+
+Approval binds to the exact action type, destination and payload hash. Changed arguments require new approval. The action uses an idempotency key so retries cannot create duplicate reminders, messages or calendar events.
+
+## 7. Agent design
+
+The MVP uses one bounded controller with explicit tools, not free-form multi-agent collaboration.
+
+### Loop
+
+1. Observe validated profile, opportunity and workflow state.
+2. Plan a small list of typed steps.
+3. Call one allowed tool at a time.
+4. Verify the tool result.
+5. Update durable state.
+6. Stop on completion, limit, denial or unrecoverable error.
+
+### Tool classes
+
+| Class | Examples | Default policy |
+| --- | --- | --- |
+| Read-only | load profile, search fixtures, fetch official page | Allowed with logging and budgets |
+| Internal reversible write | save opportunity, update checklist | Allowed with validation and audit |
+| External write | send email, create calendar event, call submission endpoint | Explicit approval required |
+| Forbidden | invent profile fact, bypass access control, auto-submit application | Always denied |
+
+### Limits
+
+- maximum steps per run;
+- maximum model calls and tokens per run;
+- maximum source pages per refresh;
+- timeout and retry budget per provider;
+- no automatic repeat after approval denial/expiry;
+- global demo budget and provider circuit breaker.
+
+## 8. Data model
+
+### Core entities
+
+The foundation uses UserProfile with evidence-bearing facts rather than a student-only schema. Categories include internship, job, research_conference, learning, scholarship, hackathon, fellowship, grant and competition. Requirements can check skills, experience, work authorization, research interests and participation needs.
+
+An opportunity can have several named deadlines. Its explicit primary_deadline_id selects the deadline for the current participation path, so an attendance registration is not closed merely because paper submission ended.
+
+| Entity | Important fields |
+| --- | --- |
+| UserProfile | id, display_name, location, education, goals, skills, interests, version |
+| ProfileFact | id, profile_id, field, value, evidence_type, evidence_ref, verified_at |
+| Opportunity | id, canonical_url, provider, title, type, status |
+| SourceSnapshot | id, opportunity_id, source_url, retrieved_at, content_hash, raw_ref, freshness |
+| EligibilityCriterion | id, opportunity_id, kind, operator, expected_value, source_quote_ref |
+| EligibilityEvaluation | id, profile_version, snapshot_id, rule_version, result, reasons |
+| MatchScore | evaluation_id, total, components, explanation |
+| ApplicationWorkspace | id, opportunity_id, profile_id, state, created_at |
+| ChecklistItem | id, workspace_id, requirement, status, evidence_fact_id, due_at |
+| DraftRevision | id, workspace_id, content, cited_fact_ids, validation_state |
+| Reminder | id, workspace_id, due_at, channel, action_state |
+| AgentRun | id, goal, state, started_at, ended_at, limits |
+| ToolAction | id, run_id, tool, input_hash, output_ref, risk, state |
+| Approval | id, action_id, payload_hash, decision, decided_by, decided_at |
+| AuditEvent | id, actor, event_type, entity_ref, metadata, created_at |
+
+### Data lifecycle
+
+- Synthetic profile and fixtures are version controlled.
+- Runtime database, logs and exports are ignored by Git.
+- Raw page content is stored only when needed for demo provenance.
+- Secrets never enter the database or audit metadata.
+- A delete/reset operation removes local profile, drafts and action history for the demo user.
+
+## 9. Persistence
+
+SQLite is appropriate for the local single-user hackathon demo because it is simple, inspectable and transactional. It must be hidden behind repositories because:
+
+- Streamlit reruns should not own durable business state;
+- a deployed multi-user version would require a server database;
+- tests need in-memory or temporary implementations;
+- provider-specific persistence should not leak into domain rules.
+
+If deployment becomes necessary, replace the repository implementation rather than changing the domain model. Do not treat a local SQLite file on ephemeral hosting as durable production storage.
+
+## 10. Model boundary
+
+### Model-assisted tasks
+
+- extracting candidate structured fields from source text;
+- summarizing an opportunity;
+- converting ambiguous prose into proposed criteria for review;
+- drafting application text from verified facts;
+- explaining a deterministic result in plain language.
+
+### Deterministic tasks
+
+- date parsing validation and deadline arithmetic;
+- hard eligibility predicates;
+- score calculation;
+- freshness and change detection;
+- deduplication;
+- policy and approval;
+- claim/citation validation;
+- action idempotency.
+
+### Structured-output requirements
+
+- Validate every model response against a schema.
+- Reject unknown fields where practical.
+- Preserve source spans or quote references.
+- Do not retry indefinitely on invalid output.
+- Record model/provider/version and prompt template version.
+- Never expose secrets or unrelated profile data in prompts.
+
+## 11. External adapters
+
+### FixtureSource
+
+Required. Supplies deterministic opportunity and changed-deadline scenarios. This is the demo fallback and test oracle.
+
+### OlostepSource
+
+Recommended optional adapter. Use search for candidate official links and scrape/extract for selected public pages. The adapter must:
+
+- enforce an allowlist or explicit source approval;
+- cap pages, time and credits;
+- retain canonical URL and retrieval metadata;
+- avoid private/login-protected content;
+- make failures visible;
+- be replaceable with direct HTTP or another provider.
+
+### N8nWorkflow
+
+Optional after MVP. Suitable for scheduled refresh, notification fan-out and approved Gmail/Calendar workflows. The application should call a signed webhook with an idempotency key and minimal payload. n8n must not become the source of truth.
+
+### GoogleActions
+
+Stretch goal. Use minimum OAuth scopes. Create drafts or proposed calendar events first. External execution requires approval and confirmation. Store only token references in an appropriate secret store.
+
+### CrustdataEnrichment
+
+The adapter is deferred; job and internship categories are already supported. A future discovery milestone may use company/people/job enrichment, with official sources retained for requirements.
+
+### Keploy
+
+Deferred unless a real HTTP API boundary is added. For the current modular Streamlit design, domain unit tests and adapter contract tests provide more immediate value. If an API is introduced, Keploy can record/replay external dependency behavior and strengthen the reliability demo.
+
+## 12. Security and trust boundaries
+
+### Untrusted inputs
+
+- public webpage content;
+- uploaded documents;
+- model outputs;
+- webhook payloads;
+- URL parameters and user-provided URLs;
+- external API errors.
+
+### Controls
+
+- schema validation at every boundary;
+- URL scheme/host allowlist for discovery;
+- content-size and timeout limits;
+- prompt-injection-resistant separation of data from instructions;
+- least-privilege credentials;
+- server-side secrets;
+- payload-bound approvals;
+- structured logs with redaction;
+- no real personal data in the hackathon build;
+- clear real-versus-simulated action labels.
+
+## 13. Observability
+
+The dashboard should expose a compact run trace:
+
+- input goal;
+- plan steps;
+- tool name and state;
+- elapsed time;
+- source URLs;
+- validation errors;
+- approval decision;
+- state changes;
+- cost/credit estimate.
+
+Logs are for debugging and evaluation, not a hidden chain-of-thought. Store concise decisions, inputs/outputs and reasons.
+
+## 14. Testing and evaluation architecture
+
+### Unit tests
+
+- criterion operators;
+- four-state eligibility;
+- ranking;
+- date/freshness logic;
+- deduplication;
+- verified-fact claim validation;
+- policy decisions;
+- idempotency.
+
+### Adapter contract tests
+
+- fixture adapter;
+- model structured output;
+- Olostep response mapping;
+- n8n webhook signing;
+- database repositories.
+
+### End-to-end scenarios
+
+- eligible opportunity through approved reminder;
+- explicit ineligibility;
+- ambiguous criterion;
+- changed deadline;
+- source outage;
+- malicious source content;
+- invalid model output;
+- duplicate external-action retry.
+
+### Evaluation report
+
+Generate a small table of expected versus actual results and show it in the demo or README. Reliability and evaluation are first-class judging criteria.
+
+## 15. Deployment strategy
+
+### Baseline
+
+Run locally and record a deterministic demo. This satisfies the event because deployment is optional.
+
+### Optional deployment
+
+Deploy only after the local flow and video are safe. A deployed version must not rely on an ephemeral local database for valuable state. If time is short, deploy fixture mode and label it clearly.
+
+## 16. Architecture decisions
+
+| Decision | Choice | Reason | Revisit when |
+| --- | --- | --- | --- |
+| Application shape | Modular monolith | Fast delivery and simple debugging | Multiple teams/services or sustained scale |
+| UI | Streamlit | Fast Python-native demo | Product requires bespoke frontend or high concurrency |
+| Persistence | SQLite through repositories | Local, transactional, inspectable | Multi-user deployment |
+| Orchestration | Simple bounded controller | Easier to test and explain | Workflows require pause/resume graphs across long periods |
+| Eligibility | Deterministic rules first | Accuracy and auditability | A rule cannot be represented without a reviewed hybrid approach |
+| Discovery | Fixtures required, Olostep optional | Reliable demo plus live-data path | Source coverage or cost changes |
+| Automation | n8n optional | Quick integrations without core lock-in | Workflow complexity becomes domain logic |
+| Submission | Human-only | High-impact, truthful and safe | Not planned for MVP |
+
+## 17. Known limitations
+
+- Streamlit couples UI execution to server-side Python reruns; it is suitable for the hackathon but not assumed to be the permanent frontend.
+- SQLite supports the single-user local demo, not a concurrent public product.
+- Curated sources limit coverage but improve quality and explainability.
+- Eligibility rules can remain ambiguous; the product must expose that ambiguity rather than hide it.
+- Model-generated drafts still require human review even after claim validation.
+
+## 18. Implemented foundation
+
+- Models: domain/models/profile.py, criteria.py, opportunity.py and eligibility.py.
+- Deterministic rules: domain/services/comparisons.py and eligibility.py.
+- Use case and ports: application/matching.py and ports.py.
+- SQLite: separate database, profile, opportunity, evaluation and saved-match repositories.
+- Initial schema: infrastructure/persistence/migrations/001_initial.sql, tracked by SQLite user_version.
+- Immutable profile versions and source snapshots preserve evidence used by previous evaluations.
+- Exact canonical URL uniqueness prevents duplicate records; fuzzy cross-source duplicate detection remains planned.
+- Infrastructure loads all fixtures before writing; the composition layer supplies one transaction per workflow.
+- The CLI demonstrates seed, evaluate, persist and bookmark behavior without UI or external APIs.
+- Production financial eligibility needs explicit units/currency before accepting live financial criteria.
+- The foundation uses Pydantic 2 for validation and Python's sqlite3; uv.lock records runtime versions.
+
+## 19. Implemented web interface
+
+- streamlit_app.py initializes transient UI state and registers native st.Page navigation.
+- app_pages contains direct, thin scripts for Discover, Profile, Saved and Activity.
+- presentation/components shares cards and the detailed evidence view.
+- presentation/view_models supplies labels, filtering and profile field conversion.
+- infrastructure/web_store.py composes application services and owns transaction boundaries; pages contain no SQL.
+- application/catalog.py coordinates previews, deliberate evaluation runs and bookmarks.
+- application/profiles.py validates profile changes, checks the expected version and preserves unchanged evidence.
+- Migration 002 adds user-visible activity records. Browsing previews do not create evaluation rows.
+- Changed facts remain unverified until explicitly confirmed; a stale edit cannot overwrite a newer profile.
+- The default web database is data/web_demo.db, separate from the CLI database.
+- Native theme and responsive grids follow the installed Streamlit skill. No custom CSS is required.

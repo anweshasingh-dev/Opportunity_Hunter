@@ -1,0 +1,108 @@
+"""Session drafts with an explicit save, preserving edits between pages."""
+
+import streamlit as st
+from pydantic import ValidationError
+
+from opportunity_hunter.presentation.state import current_store, scenario_time
+from opportunity_hunter.presentation.view_models.catalog import format_value
+from opportunity_hunter.presentation.view_models.profile import (
+    DECIMAL_INPUTS, INTEGER_INPUTS, LIST_INPUTS, TEXT_INPUTS,
+    editor_defaults, editor_values, split_list,
+)
+
+store = current_store()
+profile = store.load(as_of=scenario_time()).profile
+st.caption("START WITH YOU")
+st.title("Your profile, your possibilities", anchor=False)
+st.caption("Edit this synthetic profile to see how skills, education and experience change your matches.")
+st.badge(f"Synthetic profile · Version {profile.version}", color="violet", icon=":material/person:")
+
+if not st.session_state["editor_loaded"]:
+    for key, value in editor_defaults(profile).items():
+        st.session_state[key] = value
+    st.session_state["editor_base_version"] = profile.version
+    st.session_state["editor_loaded"] = True
+
+if st.session_state["editor_base_version"] != profile.version:
+    st.warning("A newer version was saved in another session. Your draft is still here; reload before saving.")
+    if st.button("Reload saved profile", key="profile_reload", icon=":material/refresh:"):
+        st.session_state["editor_loaded"] = False
+        st.rerun()
+
+# Input changes update only the session draft. A native form would discard its
+# unsent client-only values on navigation; database writes still require Save.
+with st.container(border=True, key="profile_editor"):
+    st.subheader("Direction", anchor=False)
+    st.text_input("Demo display name", key="profile_name", persist_state="session")
+    st.text_input(
+        "Opportunity interests", key="profile_goals", persist_state="session",
+        help="Comma-separated goals, such as internships, research conferences, learning, jobs.",
+    )
+    st.subheader("Education and experience", anchor=False)
+    left, right = st.columns(2)
+    for index, (field, label) in enumerate(TEXT_INPUTS.items()):
+        with (left if index % 2 == 0 else right):
+            st.text_input(label, key=f"profile_{field.value}", persist_state="session")
+    with right:
+        st.selectbox(
+            "Student status", ["Student", "Not student", "Not provided"],
+            key="profile_student", persist_state="session",
+        )
+    left, right = st.columns(2)
+    for index, (field, (label, minimum, maximum)) in enumerate(INTEGER_INPUTS.items()):
+        with (left if index % 2 == 0 else right):
+            st.number_input(
+                label, min_value=minimum, max_value=maximum, value=None, step=1,
+                key=f"profile_{field.value}", persist_state="session",
+                placeholder="Not provided",
+            )
+    for index, (field, (label, maximum)) in enumerate(DECIMAL_INPUTS.items()):
+        with (left if index % 2 == 0 else right):
+            st.number_input(
+                label, min_value=0.0, max_value=maximum, value=None, step=1.0,
+                key=f"profile_{field.value}", persist_state="session",
+                placeholder="Not provided",
+            )
+    st.subheader("Skills and research", anchor=False)
+    st.caption("Separate list entries with commas. Leave an unknown field blank.")
+    left, right = st.columns(2)
+    for index, (field, label) in enumerate(LIST_INPUTS.items()):
+        with (left if index % 2 == 0 else right):
+            st.text_input(label, key=f"profile_{field.value}", persist_state="session")
+    st.checkbox(
+        "Confirm these demo facts for eligibility checks",
+        key="profile_confirm", persist_state="session",
+        help="Changed facts remain unverified unless you confirm them. Existing verified facts retain their evidence.",
+    )
+    submitted = st.button(
+        "Save profile", key="profile_save", type="primary", icon=":material/save:",
+    )
+
+if submitted:
+    try:
+        updated = store.update_profile(
+            expected_version=st.session_state["editor_base_version"],
+            display_name=st.session_state["profile_name"],
+            goals=split_list(st.session_state["profile_goals"]),
+            values=editor_values(st.session_state),
+            confirm_changed_facts=st.session_state["profile_confirm"],
+            as_of=scenario_time(),
+        )
+    except ValidationError as error:
+        st.error("Check the profile fields: " + "; ".join(item["msg"] for item in error.errors()[:3]))
+    except ValueError as error:
+        st.error(str(error))
+    else:
+        st.session_state["editor_loaded"] = False
+        st.session_state["flash"] = f"Profile version {updated.version} saved. Your matches now use these facts."
+        st.rerun()
+
+st.subheader("Saved evidence", anchor=False)
+st.caption("This table reflects the saved profile. Unsubmitted edits remain in the form.")
+st.dataframe(
+    [{"Fact": fact.field.value.replace("_", " ").capitalize(),
+      "Value": format_value(fact.value), "Verification": fact.verification.value.capitalize(),
+      "Evidence": fact.evidence_type.value.replace("_", " ").capitalize()}
+     for fact in profile.facts],
+    hide_index=True, alt="Saved synthetic profile facts and their verification states",
+)

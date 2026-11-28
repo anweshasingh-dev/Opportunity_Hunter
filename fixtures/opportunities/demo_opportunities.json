@@ -1,0 +1,1099 @@
+[
+  {
+    "id": "scholarship-eligible",
+    "title": "Demo Undergraduate Scholarship",
+    "category": "scholarship",
+    "provider": "Fictional Demo Provider",
+    "description": "Synthetic test listing. Not a real opportunity, vacancy, scholarship, course or conference.",
+    "is_synthetic": true,
+    "source": {
+      "id": "scholarship-eligible-v1",
+      "url": "https://example.org/opportunities/scholarship-eligible",
+      "retrieved_at": "2026-11-28T10:00:00+05:30",
+      "text": "Synthetic source for Demo Undergraduate Scholarship. Synthetic requirement: country equals \"India\". Synthetic requirement: marks_percentage greater_or_equal 70."
+    },
+    "criteria": [
+      {
+        "id": "country",
+        "label": "country",
+        "field": "country",
+        "operator": "equals",
+        "expected_value": "India",
+        "kind": "hard",
+        "source_excerpt": "Synthetic requirement: country equals \"India\".",
+        "source_url": "https://example.org/opportunities/scholarship-eligible"
+      },
+      {
+        "id": "marks_percentage",
+        "label": "marks percentage",
+        "field": "marks_percentage",
+        "operator": "greater_or_equal",
+        "expected_value": 70,
+        "kind": "hard",
+        "source_excerpt": "Synthetic requirement: marks_percentage greater_or_equal 70.",
+        "source_url": "https://example.org/opportunities/scholarship-eligible"
+      }
+    ],
+    "eligibility_open_to_all": false,
+    "participation_mode": "remote",
+    "location": "Online",
+    "tags": [
+      "scholarship",
+      "synthetic"
+    ],
+    "deadline_policy": "fixed",
+    "deadlines": [
+      {
+        "id": "primary",
+        "label": "Primary participation deadline",
+        "kind": "application",
+        "at": "2026-12-15T23:59:00+05:30"
+      }
+    ],
+    "primary_deadline_id": "primary"
+  },
+  {
+    "id": "scholarship-country",
+    "title": "Demo Canadian Residents Scholarship",
+    "category": "scholarship",
+    "provider": "Fictional Demo Provider",
+    "description": "Synthetic test listing. Not a real opportunity, vacancy, scholarship, course or conference.",
+    "is_synthetic": true,
+    "source": {
+      "id": "scholarship-country-v1",
+      "url": "https://example.org/opportunities/scholarship-country",
+      "retrieved_at": "2026-11-28T10:00:00+05:30",
+      "text": "Synthetic source for Demo Canadian Residents Scholarship. Synthetic requirement: country equals \"Canada\"."
+    },
+    "criteria": [
+      {
+        "id": "country",
+        "label": "country",
+        "field": "country",
+        "operator": "equals",
+        "expected_value": "Canada",
+        "kind": "hard",
+        "source_excerpt": "Synthetic requirement: country equals \"Canada\".",
+        "source_url": "https://example.org/opportunities/scholarship-country"
+      }
+    ],
+    "eligibility_open_to_all": false,
+    "participation_mode": "remote",
+    "location": "Online",
+    "tags": [
+      "scholarship",
+      "synthetic"
+    ],
+    "deadline_policy": "fixed",
+    "deadlines": [
+      {
+        "id": "primary",
+        "label": "Primary participation deadline",
+        "kind": "application",
+        "at": "2026-12-15T23:59:00+05:30"
+      }
+    ],
+    "primary_deadline_id": "primary"
+  },
+  {
+    "id": "scholarship-marks",
+    "title": "Demo High Marks Award",
+    "category": "scholarship",
+    "provider": "Fictional Demo Provider",
+    "description": "Synthetic test listing. Not a real opportunity, vacancy, scholarship, course or conference.",
+    "is_synthetic": true,
+    "source": {
+      "id": "scholarship-marks-v1",
+      "url": "https://example.org/opportunities/scholarship-marks",
+      "retrieved_at": "2026-11-28T10:00:00+05:30",
+      "text": "Synthetic source for Demo High Marks Award. Synthetic requirement: marks_percentage greater_or_equal 90."
+    },
+    "criteria": [
+      {
+        "id": "marks_percentage",
+        "label": "marks percentage",
+        "field": "marks_percentage",
+        "operator": "greater_or_equal",
+        "expected_value": 90,
+        "kind": "hard",
+        "source_excerpt": "Synthetic requirement: marks_percentage greater_or_equal 90.",
+        "source_url": "https://example.org/opportunities/scholarship-marks"
+      }
+    ],
+    "eligibility_open_to_all": false,
+    "participation_mode": "remote",
+    "location": "Online",
+    "tags": [
+      "scholarship",
+      "synthetic"
+    ],
+    "deadline_policy": "fixed",
+    "deadlines": [
+      {
+        "id": "primary",
+        "label": "Primary participation deadline",
+        "kind": "application",
+        "at": "2026-12-15T23:59:00+05:30"
+      }
+    ],
+    "primary_deadline_id": "primary"
+  },
+  {
+    "id": "scholarship-income",
+    "title": "Demo Income Based Award",
+    "category": "scholarship",
+    "provider": "Fictional Demo Provider",
+    "description": "Synthetic test listing. Not a real opportunity, vacancy, scholarship, course or conference.",
+    "is_synthetic": true,
+    "source": {
+      "id": "scholarship-income-v1",
+      "url": "https://example.org/opportunities/scholarship-income",
+      "retrieved_at": "2026-11-28T10:00:00+05:30",
+      "text": "Synthetic source for Demo Income Based Award. Synthetic requirement: annual_income less_or_equal 300000."
+    },
+    "criteria": [
+      {
+        "id": "annual_income",
+        "label": "annual income",
+        "field": "annual_income",
+        "operator": "less_or_equal",
+        "expected_value": 300000,
+        "kind": "hard",
+        "source_excerpt": "Synthetic requirement: annual_income less_or_equal 300000.",
+        "source_url": "https://example.org/opportunities/scholarship-income"
+      }
+    ],
+    "eligibility_open_to_all": false,
+    "participation_mode": "remote",
+    "location": "Online",
+    "tags": [
+      "scholarship",
+      "synthetic"
+    ],
+    "deadline_policy": "fixed",
+    "deadlines": [
+      {
+        "id": "primary",
+        "label": "Primary participation deadline",
+        "kind": "application",
+        "at": "2026-12-15T23:59:00+05:30"
+      }
+    ],
+    "primary_deadline_id": "primary"
+  },
+  {
+    "id": "scholarship-ambiguous",
+    "title": "Demo Early Stage Scholarship",
+    "category": "scholarship",
+    "provider": "Fictional Demo Provider",
+    "description": "Synthetic test listing. Not a real opportunity, vacancy, scholarship, course or conference.",
+    "is_synthetic": true,
+    "source": {
+      "id": "scholarship-ambiguous-v1",
+      "url": "https://example.org/opportunities/scholarship-ambiguous",
+      "retrieved_at": "2026-11-28T10:00:00+05:30",
+      "text": "Synthetic source for Demo Early Stage Scholarship. Synthetic requirement: education_level equals null."
+    },
+    "criteria": [
+      {
+        "id": "education_level",
+        "label": "education level",
+        "field": "education_level",
+        "operator": "equals",
+        "expected_value": null,
+        "kind": "hard",
+        "source_excerpt": "Synthetic requirement: education_level equals null.",
+        "ambiguity_reason": "The phrase early-stage student is not defined by this fictional provider.",
+        "source_url": "https://example.org/opportunities/scholarship-ambiguous"
+      }
+    ],
+    "eligibility_open_to_all": false,
+    "participation_mode": "remote",
+    "location": "Online",
+    "tags": [
+      "scholarship",
+      "synthetic"
+    ],
+    "deadline_policy": "fixed",
+    "deadlines": [
+      {
+        "id": "primary",
+        "label": "Primary participation deadline",
+        "kind": "application",
+        "at": "2026-12-15T23:59:00+05:30"
+      }
+    ],
+    "primary_deadline_id": "primary"
+  },
+  {
+    "id": "hackathon-expired",
+    "title": "Demo Closed Hackathon",
+    "category": "hackathon",
+    "provider": "Fictional Demo Provider",
+    "description": "Synthetic test listing. Not a real opportunity, vacancy, scholarship, course or conference.",
+    "is_synthetic": true,
+    "source": {
+      "id": "hackathon-expired-v1",
+      "url": "https://example.org/opportunities/hackathon-expired",
+      "retrieved_at": "2026-11-28T10:00:00+05:30",
+      "text": "Synthetic source for Demo Closed Hackathon. Synthetic requirement: is_student equals true."
+    },
+    "criteria": [
+      {
+        "id": "is_student",
+        "label": "is student",
+        "field": "is_student",
+        "operator": "equals",
+        "expected_value": true,
+        "kind": "hard",
+        "source_excerpt": "Synthetic requirement: is_student equals true.",
+        "source_url": "https://example.org/opportunities/hackathon-expired"
+      }
+    ],
+    "eligibility_open_to_all": false,
+    "participation_mode": "remote",
+    "location": "Online",
+    "tags": [
+      "hackathon",
+      "synthetic"
+    ],
+    "deadline_policy": "fixed",
+    "deadlines": [
+      {
+        "id": "primary",
+        "label": "Primary participation deadline",
+        "kind": "challenge_submission",
+        "at": "2026-11-20T23:59:00+05:30"
+      }
+    ],
+    "primary_deadline_id": "primary"
+  },
+  {
+    "id": "hackathon-eligible",
+    "title": "Demo Student Build Weekend",
+    "category": "hackathon",
+    "provider": "Fictional Demo Provider",
+    "description": "Synthetic test listing. Not a real opportunity, vacancy, scholarship, course or conference.",
+    "is_synthetic": true,
+    "source": {
+      "id": "hackathon-eligible-v1",
+      "url": "https://example.org/opportunities/hackathon-eligible",
+      "retrieved_at": "2026-11-28T10:00:00+05:30",
+      "text": "Synthetic source for Demo Student Build Weekend. Synthetic requirement: is_student equals true. Synthetic requirement: skills contains_any [\"Python\",\"JavaScript\"]."
+    },
+    "criteria": [
+      {
+        "id": "is_student",
+        "label": "is student",
+        "field": "is_student",
+        "operator": "equals",
+        "expected_value": true,
+        "kind": "hard",
+        "source_excerpt": "Synthetic requirement: is_student equals true.",
+        "source_url": "https://example.org/opportunities/hackathon-eligible"
+      },
+      {
+        "id": "skills",
+        "label": "skills",
+        "field": "skills",
+        "operator": "contains_any",
+        "expected_value": [
+          "Python",
+          "JavaScript"
+        ],
+        "kind": "hard",
+        "source_excerpt": "Synthetic requirement: skills contains_any [\"Python\",\"JavaScript\"].",
+        "source_url": "https://example.org/opportunities/hackathon-eligible"
+      }
+    ],
+    "eligibility_open_to_all": false,
+    "participation_mode": "remote",
+    "location": "Online",
+    "tags": [
+      "hackathon",
+      "synthetic"
+    ],
+    "deadline_policy": "fixed",
+    "deadlines": [
+      {
+        "id": "primary",
+        "label": "Primary participation deadline",
+        "kind": "challenge_submission",
+        "at": "2026-12-15T23:59:00+05:30"
+      }
+    ],
+    "primary_deadline_id": "primary"
+  },
+  {
+    "id": "internship-eligible",
+    "title": "Demo Python Internship",
+    "category": "internship",
+    "provider": "Fictional Demo Provider",
+    "description": "Synthetic test listing. Not a real opportunity, vacancy, scholarship, course or conference.",
+    "is_synthetic": true,
+    "source": {
+      "id": "internship-eligible-v1",
+      "url": "https://example.org/opportunities/internship-eligible",
+      "retrieved_at": "2026-11-28T10:00:00+05:30",
+      "text": "Synthetic source for Demo Python Internship. Synthetic requirement: skills contains_all [\"Python\",\"Git\"]. Synthetic requirement: work_authorization_countries contains_any [\"India\"]."
+    },
+    "criteria": [
+      {
+        "id": "skills",
+        "label": "skills",
+        "field": "skills",
+        "operator": "contains_all",
+        "expected_value": [
+          "Python",
+          "Git"
+        ],
+        "kind": "hard",
+        "source_excerpt": "Synthetic requirement: skills contains_all [\"Python\",\"Git\"].",
+        "source_url": "https://example.org/opportunities/internship-eligible"
+      },
+      {
+        "id": "work_authorization_countries",
+        "label": "work authorization countries",
+        "field": "work_authorization_countries",
+        "operator": "contains_any",
+        "expected_value": [
+          "India"
+        ],
+        "kind": "hard",
+        "source_excerpt": "Synthetic requirement: work_authorization_countries contains_any [\"India\"].",
+        "source_url": "https://example.org/opportunities/internship-eligible"
+      }
+    ],
+    "eligibility_open_to_all": false,
+    "participation_mode": "remote",
+    "location": "Online",
+    "tags": [
+      "internship",
+      "synthetic"
+    ],
+    "deadline_policy": "fixed",
+    "deadlines": [
+      {
+        "id": "primary",
+        "label": "Primary participation deadline",
+        "kind": "application",
+        "at": "2026-12-15T23:59:00+05:30"
+      }
+    ],
+    "primary_deadline_id": "primary"
+  },
+  {
+    "id": "internship-experience",
+    "title": "Demo Experienced Intern",
+    "category": "internship",
+    "provider": "Fictional Demo Provider",
+    "description": "Synthetic test listing. Not a real opportunity, vacancy, scholarship, course or conference.",
+    "is_synthetic": true,
+    "source": {
+      "id": "internship-experience-v1",
+      "url": "https://example.org/opportunities/internship-experience",
+      "retrieved_at": "2026-11-28T10:00:00+05:30",
+      "text": "Synthetic source for Demo Experienced Intern. Synthetic requirement: experience_months greater_or_equal 12."
+    },
+    "criteria": [
+      {
+        "id": "experience_months",
+        "label": "experience months",
+        "field": "experience_months",
+        "operator": "greater_or_equal",
+        "expected_value": 12,
+        "kind": "hard",
+        "source_excerpt": "Synthetic requirement: experience_months greater_or_equal 12.",
+        "source_url": "https://example.org/opportunities/internship-experience"
+      }
+    ],
+    "eligibility_open_to_all": false,
+    "participation_mode": "remote",
+    "location": "Online",
+    "tags": [
+      "internship",
+      "synthetic"
+    ],
+    "deadline_policy": "fixed",
+    "deadlines": [
+      {
+        "id": "primary",
+        "label": "Primary participation deadline",
+        "kind": "application",
+        "at": "2026-12-15T23:59:00+05:30"
+      }
+    ],
+    "primary_deadline_id": "primary"
+  },
+  {
+    "id": "internship-authorization",
+    "title": "Demo US Work Authorized Internship",
+    "category": "internship",
+    "provider": "Fictional Demo Provider",
+    "description": "Synthetic test listing. Not a real opportunity, vacancy, scholarship, course or conference.",
+    "is_synthetic": true,
+    "source": {
+      "id": "internship-authorization-v1",
+      "url": "https://example.org/opportunities/internship-authorization",
+      "retrieved_at": "2026-11-28T10:00:00+05:30",
+      "text": "Synthetic source for Demo US Work Authorized Internship. Synthetic requirement: work_authorization_countries contains_any [\"United States\"]."
+    },
+    "criteria": [
+      {
+        "id": "work_authorization_countries",
+        "label": "work authorization countries",
+        "field": "work_authorization_countries",
+        "operator": "contains_any",
+        "expected_value": [
+          "United States"
+        ],
+        "kind": "hard",
+        "source_excerpt": "Synthetic requirement: work_authorization_countries contains_any [\"United States\"].",
+        "source_url": "https://example.org/opportunities/internship-authorization"
+      }
+    ],
+    "eligibility_open_to_all": false,
+    "participation_mode": "remote",
+    "location": "Online",
+    "tags": [
+      "internship",
+      "synthetic"
+    ],
+    "deadline_policy": "fixed",
+    "deadlines": [
+      {
+        "id": "primary",
+        "label": "Primary participation deadline",
+        "kind": "application",
+        "at": "2026-12-15T23:59:00+05:30"
+      }
+    ],
+    "primary_deadline_id": "primary"
+  },
+  {
+    "id": "conference-registration",
+    "title": "Demo Research Conference Attendance",
+    "category": "research_conference",
+    "provider": "Fictional Demo Provider",
+    "description": "Synthetic test listing. Not a real opportunity, vacancy, scholarship, course or conference.",
+    "is_synthetic": true,
+    "source": {
+      "id": "conference-registration-v1",
+      "url": "https://example.org/opportunities/conference-registration",
+      "retrieved_at": "2026-11-28T10:00:00+05:30",
+      "text": "Synthetic source for Demo Research Conference Attendance. Explicitly open to all applicants."
+    },
+    "criteria": [],
+    "eligibility_open_to_all": true,
+    "participation_mode": "remote",
+    "location": "Online",
+    "tags": [
+      "research_conference",
+      "synthetic"
+    ],
+    "deadline_policy": "fixed",
+    "deadlines": [
+      {
+        "id": "primary",
+        "label": "Primary participation deadline",
+        "kind": "registration",
+        "at": "2026-12-15T23:59:00+05:30"
+      },
+      {
+        "id": "paper",
+        "label": "Paper submission (separate from attendance registration)",
+        "kind": "paper_submission",
+        "at": "2026-11-20T23:59:00+05:30"
+      }
+    ],
+    "primary_deadline_id": "primary",
+    "event_starts_at": "2027-01-15T09:00:00+05:30",
+    "event_ends_at": "2027-01-17T17:00:00+05:30"
+  },
+  {
+    "id": "conference-paper",
+    "title": "Demo Postgraduate Paper Track",
+    "category": "research_conference",
+    "provider": "Fictional Demo Provider",
+    "description": "Synthetic test listing. Not a real opportunity, vacancy, scholarship, course or conference.",
+    "is_synthetic": true,
+    "source": {
+      "id": "conference-paper-v1",
+      "url": "https://example.org/opportunities/conference-paper",
+      "retrieved_at": "2026-11-28T10:00:00+05:30",
+      "text": "Synthetic source for Demo Postgraduate Paper Track. Synthetic requirement: education_level equals \"postgraduate\". Synthetic requirement: research_areas contains_any [\"NLP\"]."
+    },
+    "criteria": [
+      {
+        "id": "education_level",
+        "label": "education level",
+        "field": "education_level",
+        "operator": "equals",
+        "expected_value": "postgraduate",
+        "kind": "hard",
+        "source_excerpt": "Synthetic requirement: education_level equals \"postgraduate\".",
+        "source_url": "https://example.org/opportunities/conference-paper"
+      },
+      {
+        "id": "research_areas",
+        "label": "research areas",
+        "field": "research_areas",
+        "operator": "contains_any",
+        "expected_value": [
+          "NLP"
+        ],
+        "kind": "hard",
+        "source_excerpt": "Synthetic requirement: research_areas contains_any [\"NLP\"].",
+        "source_url": "https://example.org/opportunities/conference-paper"
+      }
+    ],
+    "eligibility_open_to_all": false,
+    "participation_mode": "remote",
+    "location": "Online",
+    "tags": [
+      "research_conference",
+      "synthetic"
+    ],
+    "deadline_policy": "fixed",
+    "deadlines": [
+      {
+        "id": "primary",
+        "label": "Primary participation deadline",
+        "kind": "paper_submission",
+        "at": "2026-12-15T23:59:00+05:30"
+      }
+    ],
+    "primary_deadline_id": "primary",
+    "event_starts_at": "2027-01-15T09:00:00+05:30",
+    "event_ends_at": "2027-01-17T17:00:00+05:30"
+  },
+  {
+    "id": "conference-preference",
+    "title": "Demo Student Research Gathering",
+    "category": "research_conference",
+    "provider": "Fictional Demo Provider",
+    "description": "Synthetic test listing. Not a real opportunity, vacancy, scholarship, course or conference.",
+    "is_synthetic": true,
+    "source": {
+      "id": "conference-preference-v1",
+      "url": "https://example.org/opportunities/conference-preference",
+      "retrieved_at": "2026-11-28T10:00:00+05:30",
+      "text": "Synthetic source for Demo Student Research Gathering. Synthetic requirement: is_student equals true. Synthetic requirement: research_areas contains_any [\"robotics\"]."
+    },
+    "criteria": [
+      {
+        "id": "is_student",
+        "label": "is student",
+        "field": "is_student",
+        "operator": "equals",
+        "expected_value": true,
+        "kind": "hard",
+        "source_excerpt": "Synthetic requirement: is_student equals true.",
+        "source_url": "https://example.org/opportunities/conference-preference"
+      },
+      {
+        "id": "research_areas",
+        "label": "research areas",
+        "field": "research_areas",
+        "operator": "contains_any",
+        "expected_value": [
+          "robotics"
+        ],
+        "kind": "soft",
+        "source_excerpt": "Synthetic requirement: research_areas contains_any [\"robotics\"].",
+        "source_url": "https://example.org/opportunities/conference-preference"
+      }
+    ],
+    "eligibility_open_to_all": false,
+    "participation_mode": "remote",
+    "location": "Online",
+    "tags": [
+      "research_conference",
+      "synthetic"
+    ],
+    "deadline_policy": "fixed",
+    "deadlines": [
+      {
+        "id": "primary",
+        "label": "Primary participation deadline",
+        "kind": "registration",
+        "at": "2026-12-15T23:59:00+05:30"
+      }
+    ],
+    "primary_deadline_id": "primary",
+    "event_starts_at": "2027-01-15T09:00:00+05:30",
+    "event_ends_at": "2027-01-17T17:00:00+05:30"
+  },
+  {
+    "id": "learning-open",
+    "title": "Demo Open Python Course",
+    "category": "learning",
+    "provider": "Fictional Demo Provider",
+    "description": "Synthetic test listing. Not a real opportunity, vacancy, scholarship, course or conference.",
+    "is_synthetic": true,
+    "source": {
+      "id": "learning-open-v1",
+      "url": "https://example.org/opportunities/learning-open",
+      "retrieved_at": "2026-11-28T10:00:00+05:30",
+      "text": "Synthetic source for Demo Open Python Course. Explicitly open to all applicants."
+    },
+    "criteria": [],
+    "eligibility_open_to_all": true,
+    "participation_mode": "remote",
+    "location": "Online",
+    "tags": [
+      "learning",
+      "synthetic"
+    ],
+    "deadline_policy": "rolling",
+    "deadlines": [],
+    "primary_deadline_id": null
+  },
+  {
+    "id": "learning-hours",
+    "title": "Demo Intensive Learning Cohort",
+    "category": "learning",
+    "provider": "Fictional Demo Provider",
+    "description": "Synthetic test listing. Not a real opportunity, vacancy, scholarship, course or conference.",
+    "is_synthetic": true,
+    "source": {
+      "id": "learning-hours-v1",
+      "url": "https://example.org/opportunities/learning-hours",
+      "retrieved_at": "2026-11-28T10:00:00+05:30",
+      "text": "Synthetic source for Demo Intensive Learning Cohort. Synthetic requirement: hours_per_week greater_or_equal 20."
+    },
+    "criteria": [
+      {
+        "id": "hours_per_week",
+        "label": "hours per week",
+        "field": "hours_per_week",
+        "operator": "greater_or_equal",
+        "expected_value": 20,
+        "kind": "hard",
+        "source_excerpt": "Synthetic requirement: hours_per_week greater_or_equal 20.",
+        "source_url": "https://example.org/opportunities/learning-hours"
+      }
+    ],
+    "eligibility_open_to_all": false,
+    "participation_mode": "remote",
+    "location": "Online",
+    "tags": [
+      "learning",
+      "synthetic"
+    ],
+    "deadline_policy": "fixed",
+    "deadlines": [
+      {
+        "id": "primary",
+        "label": "Primary participation deadline",
+        "kind": "enrollment",
+        "at": "2026-12-15T23:59:00+05:30"
+      }
+    ],
+    "primary_deadline_id": "primary"
+  },
+  {
+    "id": "job-junior",
+    "title": "Demo Junior Python Role",
+    "category": "job",
+    "provider": "Fictional Demo Provider",
+    "description": "Synthetic test listing. Not a real opportunity, vacancy, scholarship, course or conference.",
+    "is_synthetic": true,
+    "source": {
+      "id": "job-junior-v1",
+      "url": "https://example.org/opportunities/job-junior",
+      "retrieved_at": "2026-11-28T10:00:00+05:30",
+      "text": "Synthetic source for Demo Junior Python Role. Synthetic requirement: experience_months greater_or_equal 6. Synthetic requirement: skills contains_all [\"Python\",\"SQL\"]."
+    },
+    "criteria": [
+      {
+        "id": "experience_months",
+        "label": "experience months",
+        "field": "experience_months",
+        "operator": "greater_or_equal",
+        "expected_value": 6,
+        "kind": "hard",
+        "source_excerpt": "Synthetic requirement: experience_months greater_or_equal 6.",
+        "source_url": "https://example.org/opportunities/job-junior"
+      },
+      {
+        "id": "skills",
+        "label": "skills",
+        "field": "skills",
+        "operator": "contains_all",
+        "expected_value": [
+          "Python",
+          "SQL"
+        ],
+        "kind": "hard",
+        "source_excerpt": "Synthetic requirement: skills contains_all [\"Python\",\"SQL\"].",
+        "source_url": "https://example.org/opportunities/job-junior"
+      }
+    ],
+    "eligibility_open_to_all": false,
+    "participation_mode": "remote",
+    "location": "Online",
+    "tags": [
+      "job",
+      "synthetic"
+    ],
+    "deadline_policy": "rolling",
+    "deadlines": [],
+    "primary_deadline_id": null
+  },
+  {
+    "id": "job-senior",
+    "title": "Demo Senior Engineering Role",
+    "category": "job",
+    "provider": "Fictional Demo Provider",
+    "description": "Synthetic test listing. Not a real opportunity, vacancy, scholarship, course or conference.",
+    "is_synthetic": true,
+    "source": {
+      "id": "job-senior-v1",
+      "url": "https://example.org/opportunities/job-senior",
+      "retrieved_at": "2026-11-28T10:00:00+05:30",
+      "text": "Synthetic source for Demo Senior Engineering Role. Synthetic requirement: experience_months greater_or_equal 36."
+    },
+    "criteria": [
+      {
+        "id": "experience_months",
+        "label": "experience months",
+        "field": "experience_months",
+        "operator": "greater_or_equal",
+        "expected_value": 36,
+        "kind": "hard",
+        "source_excerpt": "Synthetic requirement: experience_months greater_or_equal 36.",
+        "source_url": "https://example.org/opportunities/job-senior"
+      }
+    ],
+    "eligibility_open_to_all": false,
+    "participation_mode": "remote",
+    "location": "Online",
+    "tags": [
+      "job",
+      "synthetic"
+    ],
+    "deadline_policy": "fixed",
+    "deadlines": [
+      {
+        "id": "primary",
+        "label": "Primary participation deadline",
+        "kind": "application",
+        "at": "2026-12-15T23:59:00+05:30"
+      }
+    ],
+    "primary_deadline_id": "primary"
+  },
+  {
+    "id": "job-ambiguous",
+    "title": "Demo Equivalent Experience Role",
+    "category": "job",
+    "provider": "Fictional Demo Provider",
+    "description": "Synthetic test listing. Not a real opportunity, vacancy, scholarship, course or conference.",
+    "is_synthetic": true,
+    "source": {
+      "id": "job-ambiguous-v1",
+      "url": "https://example.org/opportunities/job-ambiguous",
+      "retrieved_at": "2026-11-28T10:00:00+05:30",
+      "text": "Synthetic source for Demo Equivalent Experience Role. Synthetic requirement: education_level equals null."
+    },
+    "criteria": [
+      {
+        "id": "education_level",
+        "label": "education level",
+        "field": "education_level",
+        "operator": "equals",
+        "expected_value": null,
+        "kind": "hard",
+        "source_excerpt": "Synthetic requirement: education_level equals null.",
+        "ambiguity_reason": "The source does not define what qualifies as equivalent experience.",
+        "source_url": "https://example.org/opportunities/job-ambiguous"
+      }
+    ],
+    "eligibility_open_to_all": false,
+    "participation_mode": "remote",
+    "location": "Online",
+    "tags": [
+      "job",
+      "synthetic"
+    ],
+    "deadline_policy": "fixed",
+    "deadlines": [
+      {
+        "id": "primary",
+        "label": "Primary participation deadline",
+        "kind": "application",
+        "at": "2026-12-15T23:59:00+05:30"
+      }
+    ],
+    "primary_deadline_id": "primary"
+  },
+  {
+    "id": "fellowship-eligible",
+    "title": "Demo Student Research Fellowship",
+    "category": "fellowship",
+    "provider": "Fictional Demo Provider",
+    "description": "Synthetic test listing. Not a real opportunity, vacancy, scholarship, course or conference.",
+    "is_synthetic": true,
+    "source": {
+      "id": "fellowship-eligible-v1",
+      "url": "https://example.org/opportunities/fellowship-eligible",
+      "retrieved_at": "2026-11-28T10:00:00+05:30",
+      "text": "Synthetic source for Demo Student Research Fellowship. Synthetic requirement: research_areas contains_any [\"machine learning\"]. Synthetic requirement: graduation_year equals 2027."
+    },
+    "criteria": [
+      {
+        "id": "research_areas",
+        "label": "research areas",
+        "field": "research_areas",
+        "operator": "contains_any",
+        "expected_value": [
+          "machine learning"
+        ],
+        "kind": "hard",
+        "source_excerpt": "Synthetic requirement: research_areas contains_any [\"machine learning\"].",
+        "source_url": "https://example.org/opportunities/fellowship-eligible"
+      },
+      {
+        "id": "graduation_year",
+        "label": "graduation year",
+        "field": "graduation_year",
+        "operator": "equals",
+        "expected_value": 2027,
+        "kind": "hard",
+        "source_excerpt": "Synthetic requirement: graduation_year equals 2027.",
+        "source_url": "https://example.org/opportunities/fellowship-eligible"
+      }
+    ],
+    "eligibility_open_to_all": false,
+    "participation_mode": "remote",
+    "location": "Online",
+    "tags": [
+      "fellowship",
+      "synthetic"
+    ],
+    "deadline_policy": "fixed",
+    "deadlines": [
+      {
+        "id": "primary",
+        "label": "Primary participation deadline",
+        "kind": "application",
+        "at": "2026-12-15T23:59:00+05:30"
+      }
+    ],
+    "primary_deadline_id": "primary"
+  },
+  {
+    "id": "grant-income",
+    "title": "Demo Access Learning Grant",
+    "category": "grant",
+    "provider": "Fictional Demo Provider",
+    "description": "Synthetic test listing. Not a real opportunity, vacancy, scholarship, course or conference.",
+    "is_synthetic": true,
+    "source": {
+      "id": "grant-income-v1",
+      "url": "https://example.org/opportunities/grant-income",
+      "retrieved_at": "2026-11-28T10:00:00+05:30",
+      "text": "Synthetic source for Demo Access Learning Grant. Synthetic requirement: annual_income less_than 250000."
+    },
+    "criteria": [
+      {
+        "id": "annual_income",
+        "label": "annual income",
+        "field": "annual_income",
+        "operator": "less_than",
+        "expected_value": 250000,
+        "kind": "hard",
+        "source_excerpt": "Synthetic requirement: annual_income less_than 250000.",
+        "source_url": "https://example.org/opportunities/grant-income"
+      }
+    ],
+    "eligibility_open_to_all": false,
+    "participation_mode": "remote",
+    "location": "Online",
+    "tags": [
+      "grant",
+      "synthetic"
+    ],
+    "deadline_policy": "fixed",
+    "deadlines": [
+      {
+        "id": "primary",
+        "label": "Primary participation deadline",
+        "kind": "application",
+        "at": "2026-12-15T23:59:00+05:30"
+      }
+    ],
+    "primary_deadline_id": "primary"
+  },
+  {
+    "id": "competition-eligible",
+    "title": "Demo Open Source Competition",
+    "category": "competition",
+    "provider": "Fictional Demo Provider",
+    "description": "Synthetic test listing. Not a real opportunity, vacancy, scholarship, course or conference.",
+    "is_synthetic": true,
+    "source": {
+      "id": "competition-eligible-v1",
+      "url": "https://example.org/opportunities/competition-eligible",
+      "retrieved_at": "2026-11-28T10:00:00+05:30",
+      "text": "Synthetic source for Demo Open Source Competition. Synthetic requirement: country in [\"India\",\"Nepal\"]. Synthetic requirement: skills contains_any [\"Git\"]."
+    },
+    "criteria": [
+      {
+        "id": "country",
+        "label": "country",
+        "field": "country",
+        "operator": "in",
+        "expected_value": [
+          "India",
+          "Nepal"
+        ],
+        "kind": "hard",
+        "source_excerpt": "Synthetic requirement: country in [\"India\",\"Nepal\"].",
+        "source_url": "https://example.org/opportunities/competition-eligible"
+      },
+      {
+        "id": "skills",
+        "label": "skills",
+        "field": "skills",
+        "operator": "contains_any",
+        "expected_value": [
+          "Git"
+        ],
+        "kind": "hard",
+        "source_excerpt": "Synthetic requirement: skills contains_any [\"Git\"].",
+        "source_url": "https://example.org/opportunities/competition-eligible"
+      }
+    ],
+    "eligibility_open_to_all": false,
+    "participation_mode": "remote",
+    "location": "Online",
+    "tags": [
+      "competition",
+      "synthetic"
+    ],
+    "deadline_policy": "fixed",
+    "deadlines": [
+      {
+        "id": "primary",
+        "label": "Primary participation deadline",
+        "kind": "challenge_submission",
+        "at": "2026-12-15T23:59:00+05:30"
+      }
+    ],
+    "primary_deadline_id": "primary"
+  },
+  {
+    "id": "learning-unspecified",
+    "title": "Demo Course Without Published Rules",
+    "category": "learning",
+    "provider": "Fictional Demo Provider",
+    "description": "Synthetic test listing. Not a real opportunity, vacancy, scholarship, course or conference.",
+    "is_synthetic": true,
+    "source": {
+      "id": "learning-unspecified-v1",
+      "url": "https://example.org/opportunities/learning-unspecified",
+      "retrieved_at": "2026-11-28T10:00:00+05:30",
+      "text": "Synthetic source for Demo Course Without Published Rules. Eligibility and closing dates were not supplied."
+    },
+    "criteria": [],
+    "eligibility_open_to_all": false,
+    "participation_mode": "remote",
+    "location": "Online",
+    "tags": [
+      "learning",
+      "synthetic"
+    ],
+    "deadline_policy": "unspecified",
+    "deadlines": [],
+    "primary_deadline_id": null
+  },
+  {
+    "id": "internship-upcoming",
+    "title": "Demo Future Internship Window",
+    "category": "internship",
+    "provider": "Fictional Demo Provider",
+    "description": "Synthetic test listing. Not a real opportunity, vacancy, scholarship, course or conference.",
+    "is_synthetic": true,
+    "source": {
+      "id": "internship-upcoming-v1",
+      "url": "https://example.org/opportunities/internship-upcoming",
+      "retrieved_at": "2026-11-28T10:00:00+05:30",
+      "text": "Synthetic source for Demo Future Internship Window. Synthetic requirement: is_student equals true."
+    },
+    "criteria": [
+      {
+        "id": "is_student",
+        "label": "is student",
+        "field": "is_student",
+        "operator": "equals",
+        "expected_value": true,
+        "kind": "hard",
+        "source_excerpt": "Synthetic requirement: is_student equals true.",
+        "source_url": "https://example.org/opportunities/internship-upcoming"
+      }
+    ],
+    "eligibility_open_to_all": false,
+    "participation_mode": "remote",
+    "location": "Online",
+    "tags": [
+      "internship",
+      "synthetic"
+    ],
+    "deadline_policy": "fixed",
+    "deadlines": [
+      {
+        "id": "primary",
+        "label": "Primary participation deadline",
+        "kind": "application",
+        "at": "2026-12-15T23:59:00+05:30"
+      }
+    ],
+    "primary_deadline_id": "primary",
+    "opens_at": "2026-12-01T09:00:00+05:30"
+  },
+  {
+    "id": "job-unverified",
+    "title": "Demo Role With Missing Eligibility Information",
+    "category": "job",
+    "provider": "Fictional Demo Provider",
+    "description": "Synthetic test listing. Not a real opportunity, vacancy, scholarship, course or conference.",
+    "is_synthetic": true,
+    "source": {
+      "id": "job-unverified-v1",
+      "url": "https://example.org/opportunities/job-unverified",
+      "retrieved_at": "2026-11-28T10:00:00+05:30",
+      "text": "Synthetic source for Demo Role With Missing Eligibility Information. Synthetic requirement: annual_income greater_or_equal 0."
+    },
+    "criteria": [
+      {
+        "id": "annual_income",
+        "label": "annual income",
+        "field": "annual_income",
+        "operator": "greater_or_equal",
+        "expected_value": 0,
+        "kind": "hard",
+        "source_excerpt": "Synthetic requirement: annual_income greater_or_equal 0.",
+        "source_url": "https://example.org/opportunities/job-unverified"
+      }
+    ],
+    "eligibility_open_to_all": false,
+    "participation_mode": "remote",
+    "location": "Online",
+    "tags": [
+      "job",
+      "synthetic"
+    ],
+    "deadline_policy": "fixed",
+    "deadlines": [
+      {
+        "id": "primary",
+        "label": "Primary participation deadline",
+        "kind": "application",
+        "at": "2026-12-15T23:59:00+05:30"
+      }
+    ],
+    "primary_deadline_id": "primary"
+  }
+]
