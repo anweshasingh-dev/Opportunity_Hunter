@@ -25,6 +25,7 @@
 - [x] Persist profile edits and bookmarks; preserve session drafts and filters.
 - [x] Add UI workflows and check the running app at desktop/phone widths.
 - [x] Implement deterministic transparent ranking.
+- [x] Implement a bounded, auditable fixture discovery agent.
 - [ ] Implement verified live discovery.
 - [ ] Add application checklists, drafting and reminders.
 
@@ -115,13 +116,13 @@ Recommended defaults: use a local demo, fixture-first data, one model provider, 
 
 ### Day 5 — 3 Dec: agent loop, policy and change recovery
 
-- [ ] **P0** Implement bounded observe/plan/act/verify/update loop.
-- [ ] **P0** Implement typed tools and risk classes.
+- [x] **P0** Implement bounded observe/plan/act/verify/update loop.
+- [x] **P0** Implement typed tools and risk classes.
 - [ ] **P0** Implement approval queue and payload hashing.
 - [ ] **P0** Implement idempotent reminder proposal.
 - [ ] **P0** Implement changed-deadline fixture and re-evaluation.
-- [ ] **P0** Build Activity timeline and approval UI.
-- [ ] **P1** Add cost/time/tool-call telemetry.
+- [ ] **P0** Build approval UI; the Activity timeline and agent trace are implemented.
+- [x] **P1** Add cost/time/tool-call telemetry.
 
 **Gate:** Unapproved actions cannot execute; changed deadlines update state safely.
 
@@ -176,7 +177,7 @@ Recommended defaults: use a local demo, fixture-first data, one model provider, 
 ### Epic B — Discovery and provenance
 
 - [x] Fixture source
-- [ ] Source adapter interface
+- [x] Source adapter interface
 - [ ] Opportunity normalization
 - [ ] Official-source metadata
 - [ ] Freshness policy
@@ -208,14 +209,14 @@ Recommended defaults: use a local demo, fixture-first data, one model provider, 
 
 ### Epic E — Agent safety and operations
 
-- [ ] Typed tools
-- [ ] Bounded loop
-- [ ] Run budgets
+- [x] Typed tools
+- [x] Bounded loop
+- [x] Run budgets
 - [ ] Policy engine
 - [ ] Approval queue
 - [ ] Payload hash
 - [ ] Idempotency
-- [ ] Audit timeline
+- [x] Audit timeline
 - [ ] Provider circuit breaker
 
 ### Epic F — Evaluation and submission

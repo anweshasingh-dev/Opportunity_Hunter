@@ -63,6 +63,14 @@ else:
             key="discover_sort", width=220, persist_state="session",
         )
         limit = st.selectbox("Show up to", [6, 12, 24], key="discover_limit", width=130, persist_state="session")
+        if st.button("Run discovery agent", icon=":material/sync:", key="run_discovery_agent"):
+            with st.spinner("Checking trusted fixtures and verifying the catalog..."):
+                trace = store.refresh_catalog(as_of=scenario_time())
+            if trace.run.status.value == "succeeded":
+                st.session_state["flash"] = trace.run.summary
+                st.rerun()
+            else:
+                st.error(trace.run.summary)
         if st.button("Record eligibility checks", icon=":material/fact_check:", key="record_checks"):
             count = store.record_checks(as_of=scenario_time())
             st.session_state["flash"] = f"Recorded {count} eligibility checks. View the run in Activity."

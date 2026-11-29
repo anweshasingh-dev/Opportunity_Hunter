@@ -6,10 +6,18 @@ from datetime import datetime
 from pathlib import Path
 
 from opportunity_hunter.application.catalog import CatalogService, OpportunityMatch
+from opportunity_hunter.application.discovery_agent import (
+    AgentLimits,
+    AgentRunFailure,
+    AgentTrace,
+    DiscoveryAgent,
+    persist_trace,
+)
 from opportunity_hunter.application.profiles import ProfileService
-from opportunity_hunter.domain.models.activity import ActivityEvent
+from opportunity_hunter.domain.models.activity import ActivityEvent, ActivityKind
 from opportunity_hunter.domain.models.profile import FactValue, ProfileField, UserProfile
-from opportunity_hunter.infrastructure.fixtures import FixtureSet
+from opportunity_hunter.infrastructure.fixtures import FixtureOpportunitySource, FixtureSet
+from opportunity_hunter.infrastructure.persistence.agent_repository import SQLiteAgentRunRepository
 from opportunity_hunter.infrastructure.persistence.activity_repository import SQLiteActivityRepository
 from opportunity_hunter.infrastructure.persistence.database import Database
 from opportunity_hunter.infrastructure.persistence.evaluation_repository import SQLiteEvaluationRepository
@@ -24,6 +32,9 @@ DEMO_PROFILE_ID = "student-demo"
 class WebSettings:
     database_path: Path
     fixture_path: Path
+    agent_max_steps: int = 5
+    agent_max_tool_calls: int = 4
+    agent_max_seconds: float = 5.0
 
     @classmethod
     def from_environment(cls) -> "WebSettings":
@@ -38,6 +49,7 @@ class Workspace:
     profile: UserProfile
     matches: tuple[OpportunityMatch, ...]
     activity: tuple[ActivityEvent, ...]
+    agent_runs: tuple[AgentTrace, ...]
 
 
 class WebStore:
@@ -62,11 +74,48 @@ class WebStore:
     def load(self, *, as_of: datetime) -> Workspace:
         with self.database.transaction() as connection:
             catalog = self._catalog(connection)
+            run_repository = SQLiteAgentRunRepository(connection)
+            runs = run_repository.list(DEMO_PROFILE_ID)
             return Workspace(
                 profile=catalog.profile(DEMO_PROFILE_ID),
                 matches=catalog.browse(DEMO_PROFILE_ID, as_of=as_of),
                 activity=catalog.activity.list(DEMO_PROFILE_ID),
+                agent_runs=tuple(
+                    AgentTrace(run=run, steps=run_repository.list_steps(run.id))
+                    for run in runs
+                ),
             )
+
+    def refresh_catalog(self, *, as_of: datetime) -> AgentTrace:
+        limits = AgentLimits(
+            max_steps=self.settings.agent_max_steps,
+            max_tool_calls=self.settings.agent_max_tool_calls,
+            max_seconds=float(self.settings.agent_max_seconds),
+        )
+        try:
+            with self.database.transaction() as connection:
+                trace = DiscoveryAgent(
+                    profile_id=DEMO_PROFILE_ID,
+                    source=FixtureOpportunitySource(self.settings.fixture_path),
+                    profiles=SQLiteProfileRepository(connection),
+                    opportunities=SQLiteOpportunityRepository(connection),
+                    runs=SQLiteAgentRunRepository(connection),
+                    activity=SQLiteActivityRepository(connection),
+                    limits=limits,
+                ).run(as_of=as_of)
+                return trace
+        except AgentRunFailure as failure:
+            with self.database.transaction() as connection:
+                persist_trace(SQLiteAgentRunRepository(connection), failure.trace)
+                SQLiteActivityRepository(connection).save(ActivityEvent(
+                    id=failure.trace.run.id,
+                    profile_id=DEMO_PROFILE_ID,
+                    kind=ActivityKind.AGENT_RUN,
+                    title="Discovery agent stopped safely",
+                    description=failure.trace.run.summary,
+                    occurred_at=failure.trace.run.finished_at,
+                ))
+            return failure.trace
 
     def set_saved(self, opportunity_id: str, *, saved: bool) -> None:
         with self.database.transaction() as connection:

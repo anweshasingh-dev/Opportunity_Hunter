@@ -2,7 +2,7 @@
 
 Opportunity Hunter is an AI-assisted opportunity and application manager for students, researchers and professionals. It supports internships, jobs, research conferences, learning opportunities, scholarships, hackathons, fellowships, grants and competitions.
 
-> Status: the web interface, data models, synthetic fixtures, SQLite persistence, deterministic eligibility and transparent ranking are implemented. Live discovery, agent orchestration, drafting and external reminders remain future milestones.
+> Status: the web interface, data models, synthetic fixtures, SQLite persistence, deterministic eligibility, transparent ranking and a bounded fixture discovery agent are implemented. Live discovery, drafting and external reminders remain future milestones.
 
 ## Run the current milestone
 
@@ -16,9 +16,10 @@ uv run streamlit run streamlit_app.py
 Open the local URL printed by Streamlit, usually http://localhost:8501.
 
 - Discover: search/filter all categories, sort viable matches by fit and inspect the score and criterion evidence.
+- Discovery agent: refresh the fixture catalog through a bounded observe/plan/act/verify/update loop.
 - Profile: edit the synthetic applicant; Save creates a new profile version.
 - Saved: add/remove bookmarks and revisit their current eligibility.
-- Activity: view persisted profile, bookmark and explicit evaluation actions.
+- Activity: view persisted profile, bookmark, evaluation and discovery-agent actions, including structured run steps.
 
 The web app uses data/web_demo.db, separate from the CLI demonstration. Profile edits and bookmarks survive a browser refresh and server restart. Browsing previews eligibility without adding history; Record eligibility checks stores a full run.
 
@@ -47,9 +48,9 @@ All 24 fixture listings and the profile are **synthetic**. Their example.org URL
 
 ~~~text
 src/opportunity_hunter/
-  domain/models/                 Profiles, criteria, opportunities, evaluations and fit scores
+  domain/models/                 Profiles, criteria, opportunities, evaluations, fit scores and agent traces
   domain/services/               Deterministic comparison, eligibility and ranking rules
-  application/                   Repository ports and matching use case
+  application/                   Repository ports, matching use case and bounded discovery controller
   presentation/components/       Shared opportunity cards and evidence view
   presentation/view_models/      Readable labels, filters and profile field conversions
   presentation/state.py          Transient session initialization
@@ -67,7 +68,7 @@ app_pages/                       Thin Discover, Profile, Saved and Activity scri
 
 Domain logic has no dependency on SQLite, Streamlit or external providers. The application layer uses repository interfaces. The CLI wires those interfaces to concrete storage implementations.
 
-The tests cover all 24 labeled scenarios plus invalid data, every comparison operator, incomplete evidence, soft preferences, deterministic fit components, hard-failure exclusion, deadline boundaries, conference deadline selection, database reloads, version history, duplicate prevention and transaction rollback.
+The tests cover all 24 labeled scenarios plus invalid data, every comparison operator, incomplete evidence, soft preferences, deterministic fit components, hard-failure exclusion, deadline boundaries, conference deadline selection, database reloads, version history, duplicate prevention, idempotent agent refresh and transaction rollback when an agent budget stops a run.
 
 ## MVP outcome
 
@@ -97,7 +98,7 @@ The current app uses Streamlit, Pydantic and Python's sqlite3. uv.lock records e
 
 ## Next milestone
 
-Add the discovery agent and a first live-source adapter, using the same profile, eligibility and persistence services.
+Add a first verified live-source adapter behind the existing discovery source port. The current agent remains fixture-only, makes no model or network calls, and performs no external actions.
 
 ## Trust promise
 

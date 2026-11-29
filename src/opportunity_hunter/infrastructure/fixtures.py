@@ -42,3 +42,17 @@ class FixtureSet:
         for opportunity in self.opportunities:
             if opportunities.get(opportunity.id) is None:
                 opportunities.save(opportunity)
+
+
+@dataclass(frozen=True)
+class FixtureOpportunitySource:
+    """Trusted, validated discovery input for the deterministic offline agent."""
+
+    directory: Path
+
+    @property
+    def name(self) -> str:
+        return "trusted fixtures"
+
+    def load(self) -> tuple[Opportunity, ...]:
+        return FixtureSet.load(self.directory).opportunities

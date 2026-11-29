@@ -6,6 +6,7 @@ from datetime import datetime
 from pathlib import Path
 
 from opportunity_hunter.domain.models.profile import ProfileField
+from opportunity_hunter.domain.models.agent import AgentPhase, AgentRunStatus
 from opportunity_hunter.infrastructure.web_store import WebSettings, WebStore
 from tests.support import FIXTURE_PATH, expectations
 
@@ -107,3 +108,62 @@ class WebStoreTests(unittest.TestCase):
         self.assertEqual(workspace.activity[0].kind.value, "eligibility_checked")
         with self.store.database.transaction() as connection:
             self.assertEqual(connection.execute("SELECT COUNT(*) FROM evaluations").fetchone()[0], 24)
+
+    def test_discovery_agent_refresh_is_audited_and_idempotent(self) -> None:
+        first = self.store.refresh_catalog(as_of=self.as_of)
+        second = self.store.refresh_catalog(as_of=self.as_of)
+
+        self.assertEqual(first.run.status, AgentRunStatus.SUCCEEDED)
+        self.assertEqual(
+            tuple(step.phase for step in first.steps),
+            (
+                AgentPhase.OBSERVE,
+                AgentPhase.PLAN,
+                AgentPhase.ACT,
+                AgentPhase.VERIFY,
+                AgentPhase.UPDATE_STATE,
+            ),
+        )
+        self.assertEqual(first.run.tool_calls, 4)
+        self.assertIn("Verified 24 trusted fixture opportunities", first.run.summary)
+        self.assertIn("0 catalog records changed", second.run.summary)
+
+        workspace = WebStore(self.settings).load(as_of=self.as_of)
+        self.assertEqual(len(workspace.matches), 24)
+        self.assertEqual(len(workspace.agent_runs), 2)
+        self.assertEqual(workspace.activity[0].kind.value, "agent_run")
+        with self.store.database.transaction() as connection:
+            self.assertEqual(connection.execute("SELECT COUNT(*) FROM source_snapshots").fetchone()[0], 24)
+
+    def test_discovery_agent_rolls_back_partial_work_when_budget_stops_run(self) -> None:
+        with self.store.database.transaction() as connection:
+            connection.execute(
+                "DELETE FROM eligibility_criteria WHERE opportunity_id=?",
+                ("internship-upcoming",),
+            )
+            connection.execute(
+                "DELETE FROM source_snapshots WHERE opportunity_id=?",
+                ("internship-upcoming",),
+            )
+            connection.execute(
+                "DELETE FROM opportunities WHERE id=?", ("internship-upcoming",)
+            )
+
+        limited = WebStore(WebSettings(
+            self.settings.database_path,
+            self.settings.fixture_path,
+            agent_max_steps=3,
+        ))
+        trace = limited.refresh_catalog(as_of=self.as_of)
+
+        self.assertEqual(trace.run.status, AgentRunStatus.FAILED)
+        self.assertEqual(trace.run.steps_completed, 3)
+        self.assertIn("verify", trace.run.summary)
+        workspace = limited.load(as_of=self.as_of)
+        self.assertEqual(len(workspace.matches), 23)
+        self.assertEqual(workspace.agent_runs[0].run.status, AgentRunStatus.FAILED)
+        self.assertEqual(workspace.activity[0].title, "Discovery agent stopped safely")
+        with limited.database.transaction() as connection:
+            self.assertIsNone(connection.execute(
+                "SELECT id FROM opportunities WHERE id=?", ("internship-upcoming",)
+            ).fetchone())

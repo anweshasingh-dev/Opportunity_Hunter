@@ -112,3 +112,19 @@ class AppTests(unittest.TestCase):
         self.assertTrue(any("Eligibility checks recorded" in item.value for item in self.app.markdown))
         self.app.switch_page("app_pages/discover.py").run()
         self.assertEqual(self.app.multiselect(key="discover_categories").value, ["research_conference"])
+
+    def test_discovery_agent_run_is_visible_and_auditable(self) -> None:
+        self.app.button(key="run_discovery_agent").click().run()
+        self.assertFalse(self.app.exception)
+        self.assertTrue(any(
+            "Verified 24 trusted fixture opportunities" in item.value
+            for item in self.app.success
+        ))
+
+        self.app.switch_page("app_pages/activity.py").run()
+        self.assertFalse(self.app.exception)
+        self.assertTrue(any(
+            "Verified 24 trusted fixture opportunities" in item.value
+            for item in self.app.markdown
+        ))
+        self.assertTrue(any("Observe" in item.value for item in self.app.markdown))

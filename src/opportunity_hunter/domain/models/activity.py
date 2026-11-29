@@ -13,6 +13,7 @@ class ActivityKind(StrEnum):
     MATCH_SAVED = "match_saved"
     MATCH_REMOVED = "match_removed"
     ELIGIBILITY_CHECKED = "eligibility_checked"
+    AGENT_RUN = "agent_run"
 
 
 class ActivityEvent(DomainModel):

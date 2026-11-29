@@ -118,7 +118,7 @@ fixtures/
   opportunities/
 ~~~
 
-The core and web interface now implement these boundaries. Live discovery, agent orchestration, drafting and external actions remain future milestones.
+The core and web interface now implement these boundaries, including the first bounded discovery-agent loop over trusted fixtures. Live discovery, model-assisted planning, drafting and external actions remain future milestones.
 
 ### Dependency direction
 
@@ -223,6 +223,8 @@ Approval binds to the exact action type, destination and payload hash. Changed a
 ## 7. Agent design
 
 The MVP uses one bounded controller with explicit tools, not free-form multi-agent collaboration.
+
+The first implemented slice runs deterministically over validated fixtures. It persists concise structured steps, enforces step/tool/time/cost limits, and wraps catalog changes in one transaction so a failed verification or exhausted budget cannot leave a partial refresh. It has no live network, model, or external-write tool.
 
 ### Loop
 
@@ -489,8 +491,9 @@ Deploy only after the local flow and video are safe. A deployed version must not
 - infrastructure/web_store.py composes application services and owns transaction boundaries; pages contain no SQL.
 - application/catalog.py coordinates previews, deterministic fit scoring, deliberate evaluation runs and bookmarks.
 - application/profiles.py validates profile changes, checks the expected version and preserves unchanged evidence.
-- Migration 002 adds user-visible activity records. Browsing previews do not create evaluation rows.
+- Migrations 002 and 003 add user-visible activity plus persisted agent runs and steps. Browsing previews do not create evaluation rows.
 - Changed facts remain unverified until explicitly confirmed; a stale edit cannot overwrite a newer profile.
 - The default web database is data/web_demo.db, separate from the CLI database.
 - Native theme and responsive grids follow the installed Streamlit skill. No custom CSS is required.
 - Discover defaults to best-fit sorting; cards show a short score reason and details expose every weighted component. Hard-rule failures remain inspectable but are not ranked.
+- Discover can run the bounded fixture refresh; Activity exposes its phase, typed tool, risk class, structured inputs/outputs, limits and outcome.
