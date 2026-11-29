@@ -162,7 +162,7 @@ Rules:
 
 ### 6.2 Eligibility and ranking
 
-The current implementation supplies eligibility, criterion explanations and separate availability states. Ranking remains a later milestone.
+The current implementation supplies eligibility, criterion explanations, separate availability states and deterministic transparent ranking. Live-source enrichment remains a later milestone.
 
 1. Load the user profile and latest valid opportunity snapshot.
 2. Convert each eligibility criterion into a structured predicate when possible.
@@ -468,8 +468,8 @@ Deploy only after the local flow and video are safe. A deployed version must not
 
 ## 18. Implemented foundation
 
-- Models: domain/models/profile.py, criteria.py, opportunity.py and eligibility.py.
-- Deterministic rules: domain/services/comparisons.py and eligibility.py.
+- Models: domain/models/profile.py, criteria.py, opportunity.py, eligibility.py and ranking.py.
+- Deterministic rules: domain/services/comparisons.py, eligibility.py and ranking.py.
 - Use case and ports: application/matching.py and ports.py.
 - SQLite: separate database, profile, opportunity, evaluation and saved-match repositories.
 - Initial schema: infrastructure/persistence/migrations/001_initial.sql, tracked by SQLite user_version.
@@ -487,9 +487,10 @@ Deploy only after the local flow and video are safe. A deployed version must not
 - presentation/components shares cards and the detailed evidence view.
 - presentation/view_models supplies labels, filtering and profile field conversion.
 - infrastructure/web_store.py composes application services and owns transaction boundaries; pages contain no SQL.
-- application/catalog.py coordinates previews, deliberate evaluation runs and bookmarks.
+- application/catalog.py coordinates previews, deterministic fit scoring, deliberate evaluation runs and bookmarks.
 - application/profiles.py validates profile changes, checks the expected version and preserves unchanged evidence.
 - Migration 002 adds user-visible activity records. Browsing previews do not create evaluation rows.
 - Changed facts remain unverified until explicitly confirmed; a stale edit cannot overwrite a newer profile.
 - The default web database is data/web_demo.db, separate from the CLI database.
 - Native theme and responsive grids follow the installed Streamlit skill. No custom CSS is required.
+- Discover defaults to best-fit sorting; cards show a short score reason and details expose every weighted component. Hard-rule failures remain inspectable but are not ranked.

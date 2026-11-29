@@ -50,6 +50,11 @@ def render_cards(
                     AVAILABILITY_LABELS[match.evaluation.availability.value], color="gray",
                     icon=":material/schedule:",
                 )
+                st.badge(
+                    f"{match.fit.total} / 100 fit" if match.fit else "Not ranked",
+                    color="violet" if match.fit else "gray",
+                    icon=":material/target:" if match.fit else ":material/block:",
+                )
             deadline = opportunity.primary_deadline
             st.caption(
                 f"{deadline.kind.value.replace('_', ' ').capitalize()} closes "
@@ -57,7 +62,7 @@ def render_cards(
                 "Rolling applications" if opportunity.deadline_policy.value == "rolling"
                 else "Closing date has not been published"
             )
-            st.markdown(match.evaluation.summary)
+            st.markdown(match.fit.summary if match.fit else match.evaluation.summary)
             st.space("stretch")
             with st.container(horizontal=True):
                 if st.button(
@@ -86,6 +91,23 @@ def render_detail(match: OpportunityMatch, store: WebStore, *, origin: str) -> N
         st.badge("Synthetic listing" if opportunity.is_synthetic else "Source-linked listing", color="violet")
     st.markdown(opportunity.description)
     bookmark_button(match, store, prefix=f"{origin}_detail")
+    st.subheader("Fit score", anchor=False)
+    if match.fit is None:
+        st.warning("This opportunity is not ranked because a hard eligibility requirement fails.")
+    else:
+        st.metric("Overall fit", f"{match.fit.total} / 100", border=True)
+        st.caption(match.fit.summary)
+        st.table(
+            [
+                {
+                    "Component": item.component.value.replace("_", " ").capitalize(),
+                    "Score": f"{item.score} / {item.weight}",
+                    "Explanation": item.reason,
+                }
+                for item in match.fit.components
+            ],
+            alt="Fit score components, weights and evidence-based explanations",
+        )
     st.subheader("Eligibility evidence", anchor=False)
     st.markdown(evaluation.summary)
     if not evaluation.results:

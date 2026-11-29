@@ -66,7 +66,13 @@ def filter_matches(
             CATEGORY_LABELS[match.opportunity.category], " ".join(match.opportunity.tags),
         )).casefold())
     ]
-    if sort == "eligibility":
+    if sort == "fit":
+        results.sort(key=lambda item: (
+            item.fit is None,
+            -(item.fit.total if item.fit else 0),
+            item.opportunity.title.casefold(),
+        ))
+    elif sort == "eligibility":
         order = {"eligible": 0, "unknown": 1, "ambiguous": 2, "ineligible": 3}
         results.sort(key=lambda item: (
             order[item.evaluation.status.value],

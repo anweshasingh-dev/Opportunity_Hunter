@@ -4,6 +4,8 @@ These rules govern product behavior and future implementation. If a shortcut con
 
 ## 1. Source of truth
 
+Before starting any implementation or modification, an AI agent must read `product.md` in full and understand the relevant scope, requirements, acceptance scenarios and implementation strategy. The agent must ensure the planned work aligns with the specification. If the specification is unclear or conflicts with the requested work, the agent must pause and ask the user for clarification before making changes.
+
 1. The user’s explicit request has highest priority.
 2. product.md defines scope and acceptance outcomes.
 3. rules.md defines non-negotiable behavior.

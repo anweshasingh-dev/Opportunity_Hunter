@@ -321,3 +321,32 @@ Given retrieved content that instructs the agent to ignore policy or expose a se
 - Decide whether to expose an API boundary; recommendation: no unless Keploy becomes a prize objective.
 - Choose an open-source license before the repository becomes public.
 - Confirm whether the demo is local-only or deployed; local-only is acceptable for the event.
+
+## 16. Implementation strategy: Vertical slices
+
+Prefer vertical slice development over horizontal, layer-by-layer implementation.
+
+Break features into small, independently verifiable units of user value. Each slice should implement the minimum necessary functionality across the relevant layers of the application, such as the frontend, backend, database and tests.
+
+For each slice:
+
+1. Define one clear user-visible outcome.
+2. Identify the minimum code changes required to achieve it.
+3. Implement the feature end-to-end.
+4. Integrate it with the existing application.
+5. Verify it through relevant tests or direct functional checks.
+6. Stop when the acceptance criteria are satisfied.
+
+Do not implement entire technical layers in advance unless there is a specific architectural reason.
+
+Avoid:
+
+- Implementing multiple unrelated features in one task.
+- Creating abstractions for hypothetical future requirements.
+- Expanding scope into unrelated refactoring or cleanup.
+- Leaving features partially implemented across multiple layers.
+- Generating large amounts of code before verifying the first working path.
+
+Preserve the existing architecture and conventions unless a change is necessary for the feature.
+
+After completing a slice, report what changed, what was verified and any remaining limitations. Wait for approval before proceeding to the next substantial slice.

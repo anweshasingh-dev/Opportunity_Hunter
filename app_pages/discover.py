@@ -55,9 +55,10 @@ else:
         )
     with st.container(horizontal=True, vertical_alignment="bottom"):
         sort = st.selectbox(
-            "Sort by", ["eligibility", "title", "deadline"],
+            "Sort by", ["fit", "eligibility", "title", "deadline"],
             format_func=lambda value: {
-                "eligibility": "Eligibility first", "title": "Alphabetical", "deadline": "Closing date"
+                "fit": "Best fit", "eligibility": "Eligibility first",
+                "title": "Alphabetical", "deadline": "Closing date",
             }[value],
             key="discover_sort", width=220, persist_state="session",
         )

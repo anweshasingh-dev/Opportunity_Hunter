@@ -34,6 +34,25 @@ class AppTests(unittest.TestCase):
         self.assertFalse(self.app.exception)
         self.assertTrue(any("No opportunities match" in item.value for item in self.app.info))
 
+    def test_fit_sort_and_breakdown_keep_hard_failures_unranked(self) -> None:
+        self.app.multiselect(key="discover_categories").set_value(["internship"]).run()
+        self.app.selectbox(key="discover_sort").select("fit").run()
+        self.assertFalse(self.app.exception)
+        view_keys = [
+            button.key for button in self.app.button
+            if button.key and button.key.startswith("discover_view_")
+        ]
+        self.assertEqual(view_keys[0], "discover_view_internship-eligible")
+        self.assertLess(
+            view_keys.index("discover_view_internship-upcoming"),
+            view_keys.index("discover_view_internship-experience"),
+        )
+        self.app.button(key="discover_view_internship-eligible").click().run()
+        self.assertFalse(self.app.exception)
+        self.assertTrue(any("Fit score" in item.value for item in self.app.subheader))
+        self.assertTrue(any(item.value == "95 / 100" for item in self.app.metric))
+        self.assertTrue(any("Fit score components" in item.alt for item in self.app.table))
+
     def test_save_detail_remove_and_fresh_session(self) -> None:
         self.app.multiselect(key="discover_categories").set_value(["internship"]).run()
         self.app.button(key="discover_save_internship-eligible").click().run()

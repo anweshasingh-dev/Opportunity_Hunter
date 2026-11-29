@@ -59,6 +59,29 @@ class WebStoreTests(unittest.TestCase):
                 values={}, confirm_changed_facts=True, as_of=self.as_of,
             )
 
+    def test_profile_goal_update_recalculates_fit_without_persisting_a_score(self) -> None:
+        workspace = self.store.load(as_of=self.as_of)
+        before = next(
+            item for item in workspace.matches if item.opportunity.id == "internship-eligible"
+        )
+        assert before.fit is not None
+        self.store.update_profile(
+            expected_version=workspace.profile.version,
+            display_name=workspace.profile.display_name,
+            goals=tuple(goal for goal in workspace.profile.goals if goal != "internships"),
+            values={},
+            confirm_changed_facts=True,
+            as_of=self.as_of,
+        )
+        after = next(
+            item for item in self.store.load(as_of=self.as_of).matches
+            if item.opportunity.id == "internship-eligible"
+        )
+        assert after.fit is not None
+        self.assertEqual(before.fit.total - after.fit.total, 25)
+        with self.store.database.transaction() as connection:
+            self.assertEqual(connection.execute("SELECT COUNT(*) FROM evaluations").fetchone()[0], 0)
+
     def test_changed_unconfirmed_fact_is_unknown_until_confirmed(self) -> None:
         profile = self.store.load(as_of=self.as_of).profile
         updated = self.store.update_profile(

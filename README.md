@@ -2,7 +2,7 @@
 
 Opportunity Hunter is an AI-assisted opportunity and application manager for students, researchers and professionals. It supports internships, jobs, research conferences, learning opportunities, scholarships, hackathons, fellowships, grants and competitions.
 
-> Status: the web interface, data models, synthetic fixtures, SQLite persistence and deterministic eligibility are implemented. Live discovery, agent orchestration, ranking, drafting and external reminders remain future milestones.
+> Status: the web interface, data models, synthetic fixtures, SQLite persistence, deterministic eligibility and transparent ranking are implemented. Live discovery, agent orchestration, drafting and external reminders remain future milestones.
 
 ## Run the current milestone
 
@@ -15,7 +15,7 @@ uv run streamlit run streamlit_app.py
 
 Open the local URL printed by Streamlit, usually http://localhost:8501.
 
-- Discover: search/filter all categories and inspect criterion-level evidence.
+- Discover: search/filter all categories, sort viable matches by fit and inspect the score and criterion evidence.
 - Profile: edit the synthetic applicant; Save creates a new profile version.
 - Saved: add/remove bookmarks and revisit their current eligibility.
 - Activity: view persisted profile, bookmark and explicit evaluation actions.
@@ -47,8 +47,8 @@ All 24 fixture listings and the profile are **synthetic**. Their example.org URL
 
 ~~~text
 src/opportunity_hunter/
-  domain/models/                 Profiles, criteria, opportunities and evaluations
-  domain/services/               Deterministic comparison and eligibility rules
+  domain/models/                 Profiles, criteria, opportunities, evaluations and fit scores
+  domain/services/               Deterministic comparison, eligibility and ranking rules
   application/                   Repository ports and matching use case
   presentation/components/       Shared opportunity cards and evidence view
   presentation/view_models/      Readable labels, filters and profile field conversions
@@ -58,7 +58,7 @@ src/opportunity_hunter/
     persistence/migrations/      Versioned SQL schema
   cli.py                         Local demonstration and dependency wiring
 fixtures/                        Synthetic records and expected outcomes
-tests/unit/                      Model validation and eligibility
+tests/unit/                      Model validation, eligibility and ranking
 tests/integration/               Persistence and complete matching workflow
 tests/ui/                        Page and widget workflows with AppTest
 streamlit_app.py                 Web entry point and native navigation
@@ -67,7 +67,7 @@ app_pages/                       Thin Discover, Profile, Saved and Activity scri
 
 Domain logic has no dependency on SQLite, Streamlit or external providers. The application layer uses repository interfaces. The CLI wires those interfaces to concrete storage implementations.
 
-The tests cover all 24 labeled scenarios plus invalid data, every comparison operator, incomplete evidence, soft preferences, deadline boundaries, conference deadline selection, database reloads, version history, duplicate prevention and transaction rollback.
+The tests cover all 24 labeled scenarios plus invalid data, every comparison operator, incomplete evidence, soft preferences, deterministic fit components, hard-failure exclusion, deadline boundaries, conference deadline selection, database reloads, version history, duplicate prevention and transaction rollback.
 
 ## MVP outcome
 

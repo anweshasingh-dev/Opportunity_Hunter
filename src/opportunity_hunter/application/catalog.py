@@ -13,7 +13,9 @@ from opportunity_hunter.domain.models.activity import ActivityEvent, ActivityKin
 from opportunity_hunter.domain.models.eligibility import EligibilityEvaluation
 from opportunity_hunter.domain.models.opportunity import Opportunity
 from opportunity_hunter.domain.models.profile import UserProfile
+from opportunity_hunter.domain.models.ranking import FitScore
 from opportunity_hunter.domain.services.eligibility import EligibilityEngine
+from opportunity_hunter.domain.services.ranking import RankingEngine
 
 
 @dataclass(frozen=True)
@@ -21,6 +23,7 @@ class OpportunityMatch:
     opportunity: Opportunity
     evaluation: EligibilityEvaluation
     saved: bool
+    fit: FitScore | None
 
 
 class CatalogService:
@@ -45,11 +48,18 @@ class CatalogService:
         """Preview decisions without adding database rows on UI reruns."""
         profile = self.profile(profile_id)
         saved = set(self.saved.list_ids(profile_id))
-        engine = EligibilityEngine()
-        return tuple(
-            OpportunityMatch(item, engine.evaluate(profile, item, as_of=as_of), item.id in saved)
-            for item in self.opportunities.list()
-        )
+        eligibility = EligibilityEngine()
+        ranking = RankingEngine()
+        matches = []
+        for item in self.opportunities.list():
+            evaluation = eligibility.evaluate(profile, item, as_of=as_of)
+            matches.append(OpportunityMatch(
+                opportunity=item,
+                evaluation=evaluation,
+                saved=item.id in saved,
+                fit=ranking.score(profile, item, evaluation, as_of=as_of),
+            ))
+        return tuple(matches)
 
     def record_checks(self, profile_id: str, *, as_of: datetime) -> int:
         self.profile(profile_id)

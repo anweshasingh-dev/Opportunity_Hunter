@@ -24,7 +24,8 @@
 - [x] Build Profile, Discover, opportunity detail, Saved and Activity screens.
 - [x] Persist profile edits and bookmarks; preserve session drafts and filters.
 - [x] Add UI workflows and check the running app at desktop/phone widths.
-- [ ] Implement ranking and verified live discovery.
+- [x] Implement deterministic transparent ranking.
+- [ ] Implement verified live discovery.
 - [ ] Add application checklists, drafting and reminders.
 
 Current date: **28 November 2026**  
@@ -93,7 +94,7 @@ Recommended defaults: use a local demo, fixture-first data, one model provider, 
 
 - [x] **P0** Implement criterion operators and four-state evaluation.
 - [x] **P0** Return ineligible on hard failures; keep unknown/ambiguous separate.
-- [ ] **P0** Implement transparent score components and weights.
+- [x] **P0** Implement transparent score components and weights.
 - [x] **P0** Build opportunity detail with criterion evidence, source records and separate deadlines.
 - [x] **P0** Add eligible, ineligible, unknown and ambiguous evaluation cases.
 - [x] **P1** Add rule-set versioning.
@@ -190,7 +191,7 @@ Recommended defaults: use a local demo, fixture-first data, one model provider, 
 - [x] Hard/soft classification
 - [x] Operator library
 - [x] Four-state result
-- [ ] Ranking components
+- [x] Ranking components
 - [x] Evidence explanation
 - [x] Evaluation versioning
 
