@@ -1,8 +1,8 @@
 # Opportunity Hunter
 
-Opportunity Hunter is an AI-assisted opportunity and application manager for students, researchers and professionals. It supports internships, jobs, research conferences, learning opportunities, scholarships, hackathons, fellowships, grants and competitions.
+Opportunity Hunter is an evidence-backed opportunity discovery and application-planning tool for students, researchers and professionals. It supports internships, jobs, research conferences, learning opportunities, scholarships, hackathons, fellowships, grants and competitions.
 
-> Status: the web interface, data models, synthetic fixtures, SQLite persistence, deterministic eligibility, transparent ranking and a bounded fixture discovery agent are implemented. A Gemini-powered official-page extraction preview is available under Live sources. Broad live discovery, catalog ingestion, drafting and external reminders remain future milestones.
+> Status: the offline catalog, deterministic eligibility, transparent ranking, bounded demo-catalog refresh, Gemini extraction and reviewed single-source import are implemented. Personalized live search, application drafting and external reminders remain future milestones.
 
 ## Run the current milestone
 
@@ -16,7 +16,7 @@ uv run streamlit run streamlit_app.py
 Open the local URL printed by Streamlit, usually http://localhost:8501.
 
 - Discover: search/filter all categories, sort viable matches by fit and inspect the score and criterion evidence.
-- Discovery agent: refresh the fixture catalog through a bounded observe/plan/act/verify/update loop.
+- Demo catalog refresh: reload and verify trusted fixtures through a bounded observe/plan/act/verify/update loop. This is not live web discovery.
 - Profile: edit the synthetic applicant; Save creates a new profile version.
 - Saved: add/remove bookmarks and revisit their current eligibility.
 - Activity: view persisted profile, bookmark, evaluation and discovery-agent actions, including structured run steps.
@@ -25,22 +25,27 @@ The web app uses data/web_demo.db, separate from the CLI demonstration. Profile 
 
 Unsaved profile drafts stay in the current browser session after field changes and page navigation. Save profile is the only action that persists them to SQLite. The sidebar scenario date controls eligibility and deadlines; activity timestamps record actual action times.
 
-## Try the live extraction preview
+## Extract, review and import a live source
 
 The offline app still runs without keys. To test Gemini:
 
 1. Copy .env.example to .env only if .env does not already exist.
 2. Set LLM_API_KEY locally; use LLM_PROVIDER=gemini and LLM_MODEL=gemini-3.5-flash-lite.
-3. Start or refresh the app, open Live sources and click Fetch and extract.
-4. Inspect the official source link, fetched time, field quotes, missing deadline/requirements, and estimated token cost.
+3. Start or refresh the app and set the sidebar scenario date to today for live listings.
+4. Open Live sources and click Fetch and extract.
+5. Inspect the source quotes and the Review and import section. Choose the reviewed category and, when supported, the relevant participation deadline.
+6. Check the review confirmation and click Import into Discover, then Open Discover to inspect the listing.
+7. Use Save opportunity to bookmark it. The listing, source evidence and bookmark survive app restarts; Activity records the import.
 
-Only an explicit click makes a network/model call. The current approved source is Google's Machine Learning Crash Course. No profile data is sent. The preview is kept in the browser session, is not added to SQLite or Discover, and does not evaluate eligibility. Category is a model classification; quotes are checked for literal support, which does not establish meaning or completeness. Requirements on linked pages are not fetched.
+Only an explicit click makes a network/model call. The current approved source is Google's Machine Learning Crash Course. No profile data is sent. The preview stays in the browser session until explicitly imported. Import saves the reviewed listing, source snapshot, model provenance and an eligibility evaluation to SQLite, then records an Activity event. Category starts as a model suggestion and is confirmed in review. Quotes are checked for literal support, which does not establish meaning or completeness. Requirements on linked pages are not fetched. Only narrowly supported requirement and date wording is normalized by Python; unmatched requirements remain ambiguous, and incomplete/conflicting deadlines keep availability unknown. Conference paper and registration dates remain separate, with an explicit participation-path choice when multiple deadlines are recognized.
+
+Repeated import of the same reviewed preview creates no duplicate listing, snapshot, evaluation or Activity event. New source snapshots retain history, and an older preview cannot replace a newer saved source.
 
 Each attempt uses at most one generation request, an 18,000-byte page-text limit, 2,048 output tokens, a 25-second model HTTP timeout, no SDK retries or model tools, and a preflight token-cost estimate capped at $0.03 by default. Set LLM_MAX_COST_PER_RUN to change that limit. This is an estimate based on configured rates, not a provider billing cap; search/tool fees and taxes are excluded. Unknown model pricing fails closed.
 
 The reader permits only curated HTTPS source URLs, checks robots.txt, rejects redirects and unsupported content, and limits response size and fetch duration. API errors and invalid evidence produce safe messages; the offline catalog and previous successful preview stay available.
 
-The live verification and limitations are recorded in [docs/evaluations/live-extraction.md](docs/evaluations/live-extraction.md).
+The extraction smoke test is recorded in [docs/evaluations/live-extraction.md](docs/evaluations/live-extraction.md); the completed import/restart verification and normalization limits are in [docs/evaluations/reviewed-import.md](docs/evaluations/reviewed-import.md).
 
 The original CLI remains available:
 
@@ -67,7 +72,7 @@ All 24 fixture listings and the profile are **synthetic**. Their example.org URL
 src/opportunity_hunter/
   domain/models/                 Profiles, criteria, opportunities, evaluations, fit scores and agent traces
   domain/services/               Deterministic comparison, eligibility and ranking rules
-  application/                   Repository ports, matching use case and bounded discovery controller
+  application/                   Repository ports, matching use cases and bounded catalog/discovery coordination
   presentation/components/       Shared opportunity cards and evidence view
   presentation/view_models/      Readable labels, filters and profile field conversions
   presentation/state.py          Transient session initialization
@@ -85,11 +90,13 @@ app_pages/                       Thin Discover, Profile, Saved and Activity scri
 
 Domain logic has no dependency on SQLite, Streamlit or external providers. The application layer uses repository interfaces. The CLI wires those interfaces to concrete storage implementations.
 
-The tests cover all 24 labeled scenarios plus invalid data, every comparison operator, incomplete evidence, soft preferences, deterministic fit components, hard-failure exclusion, deadline boundaries, conference deadline selection, database reloads, version history, duplicate prevention, idempotent agent refresh and transaction rollback when an agent budget stops a run.
+Run uv run ty check to type-check the full repository. The 98 tests cover reviewed imports, source history, replay protection, rollback and all 24 labeled scenarios plus invalid data, every comparison operator, incomplete evidence, soft preferences, deterministic fit components, hard-failure exclusion, deadline boundaries, conference deadline selection, database reloads, version history, duplicate prevention, idempotent agent refresh and transaction rollback when an agent budget stops a run.
 
-## MVP outcome
+## Target MVP outcome
 
-A student can create a synthetic demo profile, view a curated set of opportunities, understand why each opportunity is or is not a match, inspect the official source and freshness timestamp, prepare an evidence-backed application checklist and draft, and approve reminders without the system submitting anything on their behalf.
+The implemented milestone lets a student edit a synthetic demo profile, browse a curated catalog, understand eligibility and relevance, inspect evidence, import one reviewed source and save opportunities.
+
+The target hackathon MVP additionally lets the student run a bounded personalized live search, review discovered official sources, prepare an evidence-backed application checklist and draft, and approve reminder proposals without the system submitting anything on their behalf. These target capabilities must not be presented as implemented until their end-to-end flows and failure paths pass.
 
 ## Planning documents
 
@@ -108,14 +115,22 @@ A student can create a synthetic demo profile, view a curated set of opportuniti
 - Pydantic 2 schemas for validated structured data
 - A provider-neutral LLM adapter for extraction and drafting
 - Deterministic Python rules for eligibility and ranking
-- Optional Olostep adapter for permitted public-web discovery and extraction
+- One replaceable live-search adapter for permitted public-web discovery and extraction, with Olostep as the first candidate
 - Optional n8n workflows for scheduled refreshes and reminders
 
 The app uses Streamlit, Pydantic and Python's sqlite3; Live sources additionally uses google-genai, python-dotenv and httpx. uv.lock records exact versions. The interface uses Streamlit's native navigation, responsive containers and project theme; provider adapters remain a later milestone.
 
 ## Next milestone
 
-Add a first verified live-source adapter behind the existing discovery source port. The current agent remains fixture-only, makes no model or network calls, and performs no external actions.
+Build one verified, profile-informed live-discovery vertical slice behind the existing source boundary:
+
+1. generate a small, inspectable set of queries from confirmed profile goals and facts;
+2. search one provider for candidate official pages;
+3. extract a bounded number of candidates with source evidence;
+4. review and import selected records;
+5. run deterministic eligibility and relevance ranking.
+
+The current catalog-refresh controller remains fixture-only, makes no model or network calls, and performs no external actions. The MVP does not require separate Profile, Verification, Matching, Application or Monitoring agents; those responsibilities stay in ordinary services or scheduled workflows.
 
 ## Trust promise
 

@@ -238,7 +238,7 @@ class RankingEngine:
             return _component(
                 FitComponent.EFFORT_FIT,
                 5,
-                "No weekly effort requirement is published; a neutral score is used.",
+                "No comparable weekly effort requirement is available; a neutral score is used.",
             )
         scores = {
             CheckStatus.PASS: 10,

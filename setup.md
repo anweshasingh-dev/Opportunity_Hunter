@@ -1,6 +1,6 @@
 # Setup
 
-The offline web interface runs locally with synthetic data and requires no API key. Live sources additionally offers a Gemini extraction preview from one approved official page.
+The offline web interface runs locally with synthetic data and requires no API key. Live sources additionally offers Gemini extraction and reviewed import from one approved official page.
 
 ## Local prerequisites
 
@@ -38,10 +38,12 @@ Core web storage configuration comes from process environment variables. The sep
 - The CLI continues to use its own database at data/opportunity_hunter.db.
 - Stop the local web server with Ctrl+C in its terminal.
 
-Type-check the interface and new service modules with:
+After changing backend class interfaces, data models or dependencies, stop and restart Streamlit with the launch command above. A browser refresh can retain older Python imports in a running server. SQLite data stays saved; an unsaved live preview needs to be extracted again after a restart.
+
+Type-check the full repository with:
 
 ~~~powershell
-uv run ty check streamlit_app.py app_pages src/opportunity_hunter/presentation src/opportunity_hunter/infrastructure/web_store.py src/opportunity_hunter/application/catalog.py src/opportunity_hunter/application/profiles.py
+uv run ty check
 ~~~
 
 - Use --category internship, job, research_conference, learning or another supported category to filter.
@@ -52,15 +54,21 @@ uv run ty check streamlit_app.py app_pages src/opportunity_hunter/presentation s
 - Running the command again reloads SQLite data, preserves existing records and bookmarks, and adds evaluations.
 - Choose a license before the repository is published.
 
-## Planned environment variables
+## Current model configuration and planned live discovery
 
 Live sources reads LLM_PROVIDER, LLM_MODEL, LLM_API_KEY and LLM_MAX_COST_PER_RUN from [.env.example](.env.example)'s local .env counterpart. Existing process environment values take precedence. Values are read without interpolation and without updating the process environment.
 
 Keep your existing .env. If none exists, copy .env.example, then paste your Gemini key into LLM_API_KEY. Defaults are Gemini, gemini-3.5-flash-lite and a $0.03 preflight token-cost limit per attempt. No API call happens when the page loads or reruns. Click Fetch and extract to make one bounded request.
 
-The current preview supports Google's Machine Learning Crash Course. Source quotes, retrieval time and estimated token usage/cost are shown. It does not import records, establish eligibility, normalize deadlines, or search arbitrary pages. Missing information stays missing.
+The current preview supports Google's Machine Learning Crash Course. Source quotes, retrieval time and estimated token usage/cost are shown. After extraction, Review and import shows supported deterministic rules and deadlines. Select the reviewed category and the relevant deadline, confirm you checked the source, then click Import into Discover. Import persists the listing, raw source, review/model provenance, eligibility check and Activity entry in one transaction. Use Save opportunity in Discover to bookmark it.
 
-The original CLI does not load .env. Olostep, n8n, Google OAuth and Crustdata integrations remain pending; their keys are not required for this preview. Secret values are never shown in the interface or errors.
+Only narrowly supported wording is normalized. Requirements that cannot be converted to rules remain ambiguous; date-only, timezone-ambiguous or conflicting deadline text keeps availability unknown. Missing published requirements still mean unknown eligibility, not open eligibility. No arbitrary web search is performed in the current build.
+
+The next milestone adds a replaceable live-search adapter. Its configuration names and setup commands must be added here only when the adapter exists. The intended flow is confirmed profile facts → a small visible query set → bounded search results → candidate official pages → reviewed import. Live discovery and the existing fixture refresh must remain separate operations in the interface and activity history.
+
+Set the sidebar scenario date to today when reviewing live opportunities; the initial date remains fixed for repeatable synthetic scenarios. Importing the same reviewed preview again is idempotent. A refreshed source can create a new immutable snapshot without duplicating the listing, and an older preview cannot replace a newer source.
+
+The original CLI does not load .env. Olostep or another search provider, n8n, Google OAuth and Crustdata integrations remain pending; their keys are not required for this preview. Secret values are never shown in the interface or errors.
 
 ## Service-account checklist
 
@@ -71,9 +79,9 @@ The original CLI does not load .env. Olostep, n8n, Google OAuth and Crustdata in
 - Set a small usage budget.
 - Never expose the key to the browser or commit it.
 
-### Olostep — recommended optional integration
+### Olostep — recommended first live-search candidate
 
-Use for permitted public-page search and extraction when curated fixtures are no longer enough. Save the official URL, retrieval time, content hash and extracted fields. Never bypass logins, paywalls, access controls or site terms.
+Use for permitted public-page search and extraction if the account-access and result-quality spike succeeds. Save the generated query, official URL, retrieval time, content hash and extracted fields. Cap queries, results, pages, time and credits. Never bypass logins, paywalls, access controls or site terms. Keep the adapter replaceable and preserve fixture fallback.
 
 ### n8n — useful after the core flow works
 

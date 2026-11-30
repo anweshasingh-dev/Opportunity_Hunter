@@ -9,6 +9,7 @@ Opportunity Hunter will begin as a **local-first modular monolith**:
 - Deterministic domain services handle eligibility, ranking, freshness and policy.
 - SQLite stores durable state through repository interfaces.
 - LLMs are limited to schema-constrained extraction, summarization and drafting.
+- A single bounded discovery coordinator may use an LLM for profile-informed query expansion and limited tool selection; it delegates to typed services rather than other agents.
 - Provider adapters isolate Olostep, n8n, Google, Crustdata and the selected model API.
 - Every external write passes through a policy and approval gate.
 
@@ -63,7 +64,7 @@ flowchart TB
         MatchUC[Match / explain]
         ApplyUC[Application workspace]
         TrackUC[Tracking / reminders]
-        Agent[Bounded agent controller]
+        Coordinator[Bounded discovery coordinator]
     end
 
     subgraph Domain
@@ -88,8 +89,9 @@ flowchart TB
     Pages --> ViewModels --> Application
     Application --> Domain
     Application --> Repos
-    Agent --> Domain
-    Agent --> LLM
+    Coordinator --> Domain
+    Coordinator --> LLM
+    Coordinator --> DiscoveryUC
     DiscoveryUC --> Fixtures
     DiscoveryUC -. optional .-> Olostep
     TrackUC -. optional .-> Workflow
@@ -118,7 +120,7 @@ fixtures/
   opportunities/
 ~~~
 
-The core and web interface now implement these boundaries, including the first bounded discovery-agent loop over trusted fixtures. Live discovery, model-assisted planning, drafting and external actions remain future milestones.
+The core and web interface now implement these boundaries, including a bounded catalog-refresh controller over trusted fixtures. This existing controller is not yet a live AI discovery agent: it has no model, search or network tool. Profile-informed live discovery, drafting and external actions remain future milestones.
 
 ### Dependency direction
 
@@ -222,9 +224,20 @@ Approval binds to the exact action type, destination and payload hash. Changed a
 
 ## 7. Agent design
 
-The MVP uses one bounded controller with explicit tools, not free-form multi-agent collaboration.
+The MVP uses at most one bounded discovery coordinator with explicit tools, not free-form multi-agent collaboration. Components are not called agents merely because they use an LLM or run as part of a workflow.
 
 The first implemented slice runs deterministically over validated fixtures. It persists concise structured steps, enforces step/tool/time/cost limits, and wraps catalog changes in one transaction so a failed verification or exhausted budget cannot leave a partial refresh. It has no live network, model, or external-write tool.
+
+### When a separate agent is justified
+
+A component becomes independently agentic only when it needs a genuinely separate boundary such as different permissions, tools, execution schedule, cost/failure budget or long-running lifecycle. Otherwise it remains an application or domain service. In particular:
+
+- profile editing and evidence confirmation are application services;
+- source extraction is a bounded model adapter;
+- eligibility, ranking, dates and deduplication are deterministic domain services;
+- application drafting is a reviewed generation service;
+- monitoring and reminders are scheduled workflows;
+- only discovery may dynamically expand queries or choose among approved read-only tools.
 
 ### Loop
 
@@ -336,7 +349,7 @@ Required. Supplies deterministic opportunity and changed-deadline scenarios. Thi
 
 ### OlostepSource
 
-Recommended optional adapter. Use search for candidate official links and scrape/extract for selected public pages. The adapter must:
+Recommended first live-discovery adapter. Use search for candidate official links and scrape/extract for selected public pages. Fixture mode remains required, and the adapter must:
 
 - enforce an allowlist or explicit source approval;
 - cap pages, time and credits;
@@ -509,3 +522,17 @@ app_pages/live_sources.py makes calls only on Fetch and extract and keeps the la
 Current bounds: one approved page, one generation call, no SDK retries, 18 KB of page text, 2,048 output tokens, a 25-second model HTTP timeout, and a $0.03 preflight estimated token-cost limit. The cost estimate uses explicitly configured model rates; an unknown model is rejected. HTTP phase timeouts and response-loop checks bound fetching, but are not a separate process watchdog. Model rate changes require review.
 
 See docs/evaluations/live-extraction.md for the verified sample and remaining limits. LangChain and LangGraph remain unused.
+
+## Reviewed import milestone - 30 November 2026
+
+A preview is now explicitly reviewed before local catalog ingestion. presentation/components/import_review.py displays normalized rules, unresolved text, reviewed category and a participation deadline selector. A new preview gets a different confirmation key. The confirmation and Import into Discover action are both required; neither reviewing nor importing invokes Gemini.
+
+domain/services/normalization.py recognizes a deliberately small full-sentence vocabulary. It maps explicit single-skill, enrolled-student, minimum-experience and residence statements into existing typed criteria. It accepts explicit open-to-all wording only when it does not conflict with restrictions. Unsupported or compound wording is retained in Opportunity.unresolved_requirements and yields ambiguous eligibility unless a hard requirement fails first.
+
+Date normalization requires a named deadline purpose, full date, clock time and explicit UTC/GMT, numeric offset or India Standard Time. Date-only text and ambiguous abbreviations remain unresolved. Multiple conference purposes require a participation-path choice. Conflicting deadlines and mixed rolling/fixed statements retain unknown availability. Source quotes are preserved; no missing date or timezone is inferred.
+
+ReviewedImportService validates source evidence again, enforces the approved source URLs and requires the confirmed ImportDecision. Stable URL-derived listing IDs prevent duplicate listings. Snapshot/replay identity binds the retrieval, source hash, extraction payload, reviewed category/deadline, model/prompt and normalization version. Identical current reviews are idempotent; older source retrievals cannot overwrite newer saved sources.
+
+WebStore.import_preview owns a BEGIN IMMEDIATE SQLite transaction containing the listing, immutable source snapshot, eligibility evaluation and import Activity event. A failure rolls back all of them. Existing JSON payload storage carries optional SourceReview provenance and unresolved wording, so prior records remain readable without new tables or a SQL schema change. Bookmarks remain a separate explicit local action.
+
+Eligibility rule version is now 1.1.0. All original fixture scenarios still pass. Both the full test suite and full-repository ty check pass; the earlier type-narrowing findings are resolved. Broad discovery, fuzzy cross-source deduplication and general natural-language normalization remain future milestones.

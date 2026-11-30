@@ -3,9 +3,9 @@
 ## 1. Product summary
 
 **Name:** Opportunity Hunter  
-**One-line promise:** Find the right opportunities, prove the fit, and finish the application on time.  
+**One-line promise:** Find relevant opportunities, check the evidence, and complete the next application step on time.
 **Initial audience:** Students, researchers and professionals seeking education and career opportunities, starting with an Indian student demo.  
-**Product category:** Agentic opportunity discovery and application management.
+**Product category:** Evidence-backed opportunity discovery and application planning.
 
 Opportunity Hunter is not another listing portal. It is a personal opportunity workflow that discovers from trusted sources, checks hard eligibility, ranks fit, prepares truthful application materials and tracks follow-through.
 
@@ -30,6 +30,7 @@ Students, researchers and professionals miss internships, jobs, research confere
 5. **Freshness is visible.** Every opportunity shows its source, retrieval time and verification state.
 6. **One reusable workflow across categories.** The core covers internships, jobs, research conferences, learning, scholarships, hackathons, fellowships, grants and competitions; discovery sources can expand incrementally.
 7. **Credits accelerate the product; they do not define it.** The core flow works with curated fixtures and replaceable adapters.
+8. **Agentic behavior must be real and bounded.** Use one discovery coordinator only where dynamic query or tool selection adds value. Eligibility, ranking, dates, persistence and reminders remain conventional services or scheduled workflows.
 
 ## 4. Personas
 
@@ -68,7 +69,9 @@ Students, researchers and professionals miss internships, jobs, research confere
 - Load 24 synthetic examples across all supported categories; add verified live sources in the discovery milestone.
 - Distinguish applications, paper/abstract submissions, conference registration and learning enrollment deadlines.
 - Support remote, onsite and hybrid participation.
-- Optionally search/extract permitted public pages with Olostep.
+- Run one bounded, profile-informed live-discovery path for a narrow set of categories, using a replaceable search adapter such as Olostep.
+- Generate a small, inspectable set of search queries from confirmed profile goals and facts.
+- Review extracted live candidates before they enter the trusted catalog.
 - Normalize opportunities into a consistent schema.
 - Record official source URL, retrieved time, deadline and freshness status.
 - Represent eligibility rules as structured criteria.
@@ -98,6 +101,7 @@ Students, researchers and professionals miss internships, jobs, research confere
 - Recruitment transactions such as automatic applications, employer messaging or payments.
 - Vector database infrastructure.
 - Autonomous multi-agent complexity solely for presentation.
+- Separate Profile, Verification, Matching or Monitoring agents when ordinary services or scheduled jobs are sufficient.
 - Production-scale scraping, queues or distributed workers.
 
 ## 7. Core journey
@@ -173,13 +177,15 @@ Students, researchers and professionals miss internships, jobs, research confere
 - The user can see upcoming deadlines and missing items.
 - Reminder/calendar/email actions are prepared as proposals before execution.
 
-### FR-08 Agent orchestration
+### FR-08 Discovery coordination
 
+- One bounded discovery coordinator may generate query variants and select from explicitly allowed read-only discovery tools.
 - A run follows observe, plan, act, verify and update-state steps.
 - Every tool call has structured input and output.
 - Read-only tools may run automatically.
 - External writes require an approval policy decision.
 - Runs have step, time and cost limits.
+- Eligibility, ranking, deadline calculation, deduplication, persistence and notification delivery are not independent AI agents.
 
 ### FR-09 Auditability
 
@@ -316,8 +322,8 @@ Given retrieved content that instructs the agent to ignore policy or expose a se
 ## 15. Open decisions before coding
 
 - Category scope is confirmed: internships, jobs, research conferences, learning, scholarships, hackathons, fellowships, grants and competitions. The first milestone supplies 24 synthetic examples.
-- Select the single model provider for the MVP.
-- Decide whether Olostep is required in the live demo or shown as an optional refresh.
+- Gemini is selected for the current extraction and reviewed-import milestone; the provider remains behind an adapter.
+- Select the first replaceable live-search provider. Prefer Olostep if a small access/quality spike succeeds; retain fixture fallback and a replayable verified discovery run.
 - Decide whether to expose an API boundary; recommendation: no unless Keploy becomes a prize objective.
 - Choose an open-source license before the repository becomes public.
 - Confirm whether the demo is local-only or deployed; local-only is acceptable for the event.

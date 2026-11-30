@@ -7,12 +7,14 @@ from opportunity_hunter.infrastructure.config import ConfigurationError, LLMSett
 from opportunity_hunter.infrastructure.live import build_live_service
 from opportunity_hunter.infrastructure.public_source import APPROVED_SOURCES
 from opportunity_hunter.presentation.view_models.catalog import CATEGORY_LABELS
+from opportunity_hunter.presentation.components.import_review import render_import_review
+from opportunity_hunter.presentation.state import current_store
 
 st.title("Live sources", anchor=False)
 st.caption("Extract details from an approved official page and inspect the evidence.")
 st.info(
-    "This is a preview. Results are model-extracted and need review. "
-    "Eligibility has not been evaluated, and nothing is added to Discover or Saved."
+    "Extraction produces a preview. Review its source evidence and normalized fields, "
+    "then explicitly import it into Discover. Extraction alone does not change the catalog."
 )
 
 try:
@@ -100,3 +102,5 @@ if preview is not None:
         st.text(f"Source SHA-256: {preview.source.content_hash}")
         with st.expander("Fetched text used for extraction"):
             st.text(preview.source.text)
+
+    render_import_review(preview, current_store())

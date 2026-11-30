@@ -107,7 +107,9 @@ class PersistenceTests(unittest.TestCase):
             self.assertEqual(new.availability.value, "closed")
             self.assertEqual(evaluations.get(old.id), old)
             self.assertNotEqual(old.snapshot_id, new.snapshot_id)
-            self.assertEqual(opportunities.get_snapshot(old.snapshot_id).source.id, old.snapshot_id)
+            snapshot = opportunities.get_snapshot(old.snapshot_id)
+            assert snapshot is not None
+            self.assertEqual(snapshot.source.id, old.snapshot_id)
             self.fixture.seed(profiles, opportunities)
             self.assertEqual(opportunities.get(changed.id), changed)
 
@@ -130,6 +132,7 @@ class PersistenceTests(unittest.TestCase):
         with self.database.transaction() as connection:
             loaded = SQLiteEvaluationRepository(connection).get(result_id)
             self.assertEqual(loaded, result)
+            assert loaded is not None
             self.assertTrue(all(item.profile_evidence_ref for item in loaded.results))
             self.assertTrue(all(item.source_url for item in loaded.results))
 

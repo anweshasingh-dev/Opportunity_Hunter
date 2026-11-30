@@ -25,12 +25,16 @@
 - [x] Persist profile edits and bookmarks; preserve session drafts and filters.
 - [x] Add UI workflows and check the running app at desktop/phone widths.
 - [x] Implement deterministic transparent ranking.
-- [x] Implement a bounded, auditable fixture discovery agent.
+- [x] Implement a bounded, auditable demo-catalog refresh controller over fixtures.
 - [x] Add a Gemini-backed, evidence-checked preview for one approved official page.
-- [ ] Implement broader verified live discovery and reviewed catalog ingestion.
+- [x] Add reviewed catalog import, source/rule provenance, deterministic normalization and restart persistence.
+- [x] Resolve repository-wide type-check findings; full ty check passes.
+- [ ] Implement one profile-informed, verified live-discovery path through a replaceable search adapter.
+- [ ] Separate eligible/open recommendations from needs-review, ineligible and closed/stale records.
 - [ ] Add application checklists, drafting and reminders.
 
-Current date: **28 November 2026**  
+Current date: **30 November 2026**
+
 Submission deadline: **6 December 2026, 11:59 pm IST**  
 Practical strategy: protect the final day for video, README and submission.
 
@@ -46,13 +50,13 @@ Practical strategy: protect the final day for video, README and submission.
 - [x] **P0** Use students, researchers and professionals as the product audience; start with a synthetic Indian undergraduate demo.
 - [x] **P0** Confirm expanded opportunity categories with the user.
 - [x] **P0** Select Gemini for the extraction preview with a default $0.03 estimated token-cost limit per request.
-- [ ] **P0** Decide whether Olostep is live in the demo or an optional refresh.
+- [ ] **P0** Select the first live-search provider; default to Olostep if its account access and result quality pass a small spike.
 - [ ] **P0** Choose an open-source license.
 - [ ] **P0** Decide local-only versus optional deployment.
 - [ ] **P1** Decide whether to pursue the Olostep sponsor prize.
 - [ ] **P2** Decide whether a separate API is worth the Keploy testing path.
 
-Recommended defaults: use a local demo, fixture-first data, one model provider, optional Olostep live refresh, no separate API and no deployment until the video is safe.
+Recommended defaults: use a local demo, fixture fallback, one model provider, one replaceable live-search adapter, no separate API and no deployment until the video is safe. Use a cached or replayable verified run if the provider is unreliable during recording.
 
 ## 4. Credit actions with deadlines
 
@@ -92,7 +96,7 @@ Recommended defaults: use a local demo, fixture-first data, one model provider, 
 
 **Gate:** Fixture mode loads, persists and filters opportunities without network access.
 
-### Day 3 — 1 Dec: eligibility and explainable ranking
+### Day 3 — 1 Dec: personalized live-discovery vertical slice
 
 - [x] **P0** Implement criterion operators and four-state evaluation.
 - [x] **P0** Return ineligible on hard failures; keep unknown/ambiguous separate.
@@ -100,8 +104,14 @@ Recommended defaults: use a local demo, fixture-first data, one model provider, 
 - [x] **P0** Build opportunity detail with criterion evidence, source records and separate deadlines.
 - [x] **P0** Add eligible, ineligible, unknown and ambiguous evaluation cases.
 - [x] **P1** Add rule-set versioning.
+- [ ] **P0** Generate a small, inspectable query set from confirmed profile goals and facts.
+- [ ] **P0** Add one search adapter with page, time, cost and result limits.
+- [ ] **P0** Prefer candidate official pages and preserve query, result and source provenance.
+- [ ] **P0** Extract a bounded number of candidates and route them through review before import.
+- [ ] **P0** Deduplicate reviewed candidates against current canonical URLs.
+- [ ] **P0** Demonstrate the flow for internships, hackathons and competitions before expanding categories.
 
-**Gate:** Every displayed recommendation explains its hard rules, evidence and score.
+**Gate:** One confirmed profile can produce source-linked candidates, a reviewed import and an evidence-backed recommendation without pretending the fixture refresh searched the web.
 
 ### Day 4 — 2 Dec: application workspace and verified drafting
 
@@ -115,10 +125,11 @@ Recommended defaults: use a local demo, fixture-first data, one model provider, 
 
 **Gate:** A draft can be produced without any unsupported factual claim.
 
-### Day 5 — 3 Dec: agent loop, policy and change recovery
+### Day 5 — 3 Dec: discovery audit, policy and change recovery
 
 - [x] **P0** Implement bounded observe/plan/act/verify/update loop.
 - [x] **P0** Implement typed tools and risk classes.
+- [ ] **P0** Apply the bounded controller to real search/extraction tools and persist query/result summaries.
 - [ ] **P0** Implement approval queue and payload hashing.
 - [ ] **P0** Implement idempotent reminder proposal.
 - [ ] **P0** Implement changed-deadline fixture and re-evaluation.
@@ -127,11 +138,10 @@ Recommended defaults: use a local demo, fixture-first data, one model provider, 
 
 **Gate:** Unapproved actions cannot execute; changed deadlines update state safely.
 
-### Day 6 — 4 Dec: live adapter and integrations
+### Day 6 — 4 Dec: reminders and optional integrations
 
-- [ ] **P1** Add Olostep adapter with allowlist, budgets, timeouts and provenance.
-- [ ] **P1** Test one official public opportunity page.
-- [ ] **P1** Add source outage and invalid-output fallback.
+- [ ] **P0** Add source outage and invalid-output fallback for the selected live-search adapter.
+- [ ] **P0** Prepare a reminder proposal from an application checklist and deadline.
 - [ ] **P1** If core is stable, add n8n signed webhook for a reminder workflow.
 - [ ] **P2** Add Google draft/calendar integration only if approval and idempotency tests already pass.
 - [ ] **P2** Add Crustdata only as a clearly separate professional-mode experiment.
@@ -179,13 +189,16 @@ Recommended defaults: use a local demo, fixture-first data, one model provider, 
 
 - [x] Fixture source
 - [x] Source adapter interface
-- [ ] Opportunity normalization
-- [ ] Official-source metadata
+- [x] Conservative normalization of supported requirement/deadline wording; unresolved wording is retained.
+- [x] Persist official URL, retrieval timestamp, content hash and reviewed extraction provenance.
 - [ ] Freshness policy
 - [ ] Change detector
-- [ ] Duplicate detector
+- [x] Canonical-URL identity and reviewed-import replay protection; fuzzy cross-source deduplication remains future work.
 - [ ] Quarantine for invalid records
-- [ ] Optional Olostep adapter
+- [ ] Profile-informed query planner with visible query strategies
+- [ ] Replaceable live-search adapter, with Olostep as the first candidate
+- [ ] Bounded candidate selection and batch review/import
+- [ ] Recommendation lanes for eligible/open, needs-review, ineligible and closed/stale records
 
 ### Epic C — Matching
 
@@ -199,7 +212,8 @@ Recommended defaults: use a local demo, fixture-first data, one model provider, 
 
 ### Epic D — Application completion
 
-- [ ] Save/dismiss
+- [x] Save
+- [ ] Dismiss with an explicit relevance reason
 - [ ] Application workspace
 - [ ] Requirement checklist
 - [ ] Verified fact allowlist
@@ -208,7 +222,7 @@ Recommended defaults: use a local demo, fixture-first data, one model provider, 
 - [ ] Revision history
 - [ ] Reminder proposal
 
-### Epic E — Agent safety and operations
+### Epic E — Discovery coordination, safety and operations
 
 - [x] Typed tools
 - [x] Bounded loop
@@ -225,7 +239,7 @@ Recommended defaults: use a local demo, fixture-first data, one model provider, 
 - [x] Labeled eligibility cases
 - [x] Model, eligibility and persistence tests
 - [x] SQLite, web-store and UI interaction tests
-- [ ] External adapter contract tests
+- [x] Gemini/public-source adapter contracts and reviewed-import transaction tests; future adapters need their own tests.
 - [ ] End-to-end scenarios
 - [ ] Evaluation report
 - [ ] Accessibility review
@@ -242,13 +256,14 @@ If time is short, cut in this order:
 2. Google integration.
 3. n8n integration.
 4. Keploy integration.
-5. live Olostep in the recorded demo; keep the adapter/fixtures.
+5. live provider calls during the recorded demo; keep a verified replayable discovery result and fixture fallback.
 6. deployment.
 7. advanced styling and extra charts.
 
 Never cut:
 
 - official source links and freshness;
+- one working, verified profile-to-live-discovery path;
 - four-state eligibility;
 - verified-fact drafting;
 - approval policy;
@@ -260,6 +275,8 @@ Never cut:
 ## 8. Demo acceptance checklist
 
 - [ ] Synthetic profile is visibly labeled.
+- [ ] The user can inspect the personalized search strategies used for one live discovery run.
+- [ ] Fixture refresh and live discovery are named and presented as different operations.
 - [ ] Top match shows official source, retrieval time and criterion evidence.
 - [ ] At least one ineligible and one ambiguous case are shown.
 - [ ] Draft cites verified profile facts.

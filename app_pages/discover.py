@@ -27,7 +27,11 @@ else:
                    sum(item.evaluation.status.value in {"unknown", "ambiguous"} for item in workspace.matches),
                    border=True)
     metrics.metric("Saved", sum(item.saved for item in workspace.matches), border=True)
-    st.caption("Synthetic demo data · Results reflect your profile and the scenario date.")
+    synthetic_count = sum(match.opportunity.is_synthetic for match in workspace.matches)
+    st.caption(
+        f"{synthetic_count} synthetic listings and {len(workspace.matches) - synthetic_count} "
+        "source-linked listings. Results reflect your profile and the scenario date."
+    )
 
     query = st.text_input(
         "Search opportunities", key="discover_query", type="search",

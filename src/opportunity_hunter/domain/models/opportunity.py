@@ -11,6 +11,7 @@ from opportunity_hunter.domain.models.common import (
     DomainModel, Identifier, NonEmptyText, aware_datetime, canonical_url,
 )
 from opportunity_hunter.domain.models.criteria import EligibilityCriterion
+from opportunity_hunter.domain.models.review import SourceReview
 
 
 class OpportunityType(StrEnum):
@@ -80,6 +81,9 @@ class Opportunity(DomainModel):
     source: SourceSnapshot
     criteria: tuple[EligibilityCriterion, ...] = ()
     eligibility_open_to_all: StrictBool = False
+    unresolved_requirements: tuple[NonEmptyText, ...] = ()
+    unresolved_deadlines: tuple[NonEmptyText, ...] = ()
+    source_review: SourceReview | None = None
     participation_mode: ParticipationMode = ParticipationMode.UNSPECIFIED
     location: NonEmptyText | None = None
     tags: tuple[NonEmptyText, ...] = ()
@@ -97,6 +101,10 @@ class Opportunity(DomainModel):
 
     @model_validator(mode="after")
     def validate_relationships(self) -> Self:
+        if self.unresolved_deadlines and self.deadline_policy != DeadlinePolicy.UNSPECIFIED:
+            raise ValueError("unresolved deadline wording must keep application availability unknown")
+        if self.is_synthetic and self.source_review is not None:
+            raise ValueError("a reviewed live source cannot be marked synthetic")
         if len({item.id for item in self.criteria}) != len(self.criteria):
             raise ValueError("criterion IDs must be unique within an opportunity")
         if len({item.id for item in self.deadlines}) != len(self.deadlines):
@@ -110,7 +118,9 @@ class Opportunity(DomainModel):
             raise ValueError("opens_at must precede the primary deadline")
         if self.event_starts_at and self.event_ends_at and self.event_ends_at < self.event_starts_at:
             raise ValueError("event_ends_at must not precede event_starts_at")
-        if self.eligibility_open_to_all and any(item.kind == "hard" for item in self.criteria):
+        if self.eligibility_open_to_all and (
+            self.unresolved_requirements or any(item.kind == "hard" for item in self.criteria)
+        ):
             raise ValueError("open-to-all opportunities cannot contain hard restrictions")
         return self
 

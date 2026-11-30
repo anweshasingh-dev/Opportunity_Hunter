@@ -1,11 +1,15 @@
 """One initialization point for transient UI state."""
 
+from __future__ import annotations
+
 from datetime import date, datetime, time
+from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
 
 import streamlit as st
 
-from opportunity_hunter.infrastructure.web_store import WebSettings, WebStore
+if TYPE_CHECKING:
+    from opportunity_hunter.infrastructure.web_store import WebStore
 
 
 def initialize() -> WebStore:
@@ -18,9 +22,9 @@ def initialize() -> WebStore:
     }
     for key, value in defaults.items():
         st.session_state.setdefault(key, value)
-    settings = WebSettings.from_environment()
+    store = current_store()
+    settings = store.settings
     identity = (str(settings.database_path.resolve()), str(settings.fixture_path.resolve()))
-    store = WebStore(settings)
     if st.session_state.get("initialized_store") != identity:
         store.initialize()
         st.session_state["initialized_store"] = identity
@@ -28,6 +32,9 @@ def initialize() -> WebStore:
 
 
 def current_store() -> WebStore:
+    # Resolve at call time so a backend reload cannot leave an old class alias here.
+    from opportunity_hunter.infrastructure.web_store import WebSettings, WebStore
+
     return WebStore(WebSettings.from_environment())
 
 

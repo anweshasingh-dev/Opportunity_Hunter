@@ -12,7 +12,7 @@ from opportunity_hunter.domain.models.opportunity import DeadlinePolicy, Opportu
 from opportunity_hunter.domain.models.profile import UserProfile, VerificationState
 from opportunity_hunter.domain.services.comparisons import compare
 
-RULE_VERSION = "1.0.0"
+RULE_VERSION = "1.1.0"
 
 
 def availability_at(opportunity: Opportunity, as_of: datetime) -> AvailabilityStatus:
@@ -42,7 +42,9 @@ class EligibilityEngine:
         if any(result.status == CheckStatus.FAIL for result in hard):
             status = EligibilityStatus.INELIGIBLE
             summary = "At least one hard eligibility requirement fails."
-        elif any(result.status == CheckStatus.AMBIGUOUS for result in hard):
+        elif opportunity.unresolved_requirements or any(
+            result.status == CheckStatus.AMBIGUOUS for result in hard
+        ):
             status = EligibilityStatus.AMBIGUOUS
             summary = "The source wording needs review before eligibility can be established."
         elif any(result.status == CheckStatus.UNKNOWN for result in hard):
@@ -107,7 +109,9 @@ class EligibilityEngine:
                 **common, status=CheckStatus.UNKNOWN,
                 reason=f"The {criterion.field.value} fact is not verified at the evaluation time.",
             )
-        passed = compare(actual, criterion.operator, criterion.expected_value)
+        expected = criterion.expected_value
+        assert expected is not None  # Clear criteria are validated to have a value.
+        passed = compare(fact.value, criterion.operator, expected)
         return CriterionResult(
             **common,
             status=CheckStatus.PASS if passed else CheckStatus.FAIL,

@@ -119,15 +119,17 @@ class EligibilityTests(unittest.TestCase):
 
     def test_deadline_is_closed_at_exact_cutoff_in_any_timezone(self) -> None:
         opportunity = self.by_id["scholarship-eligible"]
+        deadline = opportunity.primary_deadline
+        assert deadline is not None
         for offset in (timedelta(0), timedelta(microseconds=1)):
             result = EligibilityEngine().evaluate(
                 self.fixture.profile, opportunity,
-                as_of=opportunity.primary_deadline.at + offset,
+                as_of=deadline.at + offset,
             )
             self.assertEqual(result.availability, AvailabilityStatus.CLOSED)
         before = EligibilityEngine().evaluate(
             self.fixture.profile, opportunity,
-            as_of=opportunity.primary_deadline.at - timedelta(microseconds=1),
+            as_of=deadline.at - timedelta(microseconds=1),
         )
         self.assertEqual(before.availability, AvailabilityStatus.OPEN)
 

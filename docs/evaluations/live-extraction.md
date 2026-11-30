@@ -31,7 +31,7 @@ An explicit thinking-budget option caused an invalid-argument error from the sel
 
 77 tests passed across domain, persistence, provider contracts, public-source contracts and Streamlit UI workflows. The new tests cover missing credentials, configuration precedence, secret masking, unsupported model pricing, input/cost limits before a request, response truncation, invalid schemas, fabricated evidence and deadlines, sanitized SDK/network errors, robots restrictions, redirect rejection, non-HTML responses, explicit-click-only generation and preserving the previous preview after a failure.
 
-The added modules and tests pass targeted ty checks. The earlier full-repository check reported 19 diagnostics outside this slice; they are not claimed resolved.
+The added modules and tests pass targeted ty checks. At this extraction-only milestone the full-repository check reported 19 diagnostics. They were subsequently resolved in the reviewed-import milestone; see reviewed-import.md.
 
 ## Limits
 

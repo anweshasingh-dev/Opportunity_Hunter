@@ -42,6 +42,10 @@ def render_cards(
         opportunity = match.opportunity
         with grid.cell(), st.container(border=True, height="stretch"):
             st.caption(CATEGORY_LABELS[opportunity.category].upper())
+            st.badge(
+                "Synthetic listing" if opportunity.is_synthetic else "Reviewed source" if opportunity.source_review else "Source-linked listing",
+                color="violet" if opportunity.is_synthetic else "blue",
+            )
             st.subheader(opportunity.title, anchor=False)
             st.caption(f"{opportunity.provider} · {opportunity.participation_mode.value.capitalize()}")
             with st.container(horizontal=True):
@@ -60,7 +64,7 @@ def render_cards(
                 f"{deadline.kind.value.replace('_', ' ').capitalize()} closes "
                 f"{format_datetime(deadline.at)}" if deadline else
                 "Rolling applications" if opportunity.deadline_policy.value == "rolling"
-                else "Closing date has not been published"
+                else "Closing date is unknown"
             )
             st.markdown(match.fit.summary if match.fit else match.evaluation.summary)
             st.space("stretch")
@@ -110,7 +114,7 @@ def render_detail(match: OpportunityMatch, store: WebStore, *, origin: str) -> N
         )
     st.subheader("Eligibility evidence", anchor=False)
     st.markdown(evaluation.summary)
-    if not evaluation.results:
+    if not evaluation.results and not opportunity.unresolved_requirements:
         st.info(
             "This demo source explicitly permits everyone to participate."
             if opportunity.eligibility_open_to_all
@@ -131,7 +135,15 @@ def render_detail(match: OpportunityMatch, store: WebStore, *, origin: str) -> N
             st.caption("Source evidence")
             st.text(result.source_excerpt)
             st.caption(f"Profile evidence: {result.profile_evidence_ref or 'Missing'}")
+    if opportunity.unresolved_requirements:
+        st.warning("These source requirements remain unresolved. Eligibility cannot be established from them.")
+        for quote in opportunity.unresolved_requirements:
+            st.text(quote)
     st.subheader("Dates and participation", anchor=False)
+    if opportunity.unresolved_deadlines:
+        st.warning("Unresolved deadline wording keeps application status unknown.")
+        for quote in opportunity.unresolved_deadlines:
+            st.text(quote)
     if opportunity.deadlines:
         st.table(
             [{"Purpose": item.kind.value.replace("_", " ").capitalize(),
@@ -152,6 +164,20 @@ def render_detail(match: OpportunityMatch, store: WebStore, *, origin: str) -> N
         st.text(opportunity.source.url)
     else:
         st.link_button("Open official source", opportunity.source.url, icon=":material/open_in_new:")
+    if opportunity.source_review is not None:
+        review = opportunity.source_review
+        st.caption(
+            f"Reviewed locally: {format_datetime(review.reviewed_at)}. "
+            "Review does not establish completeness of the source requirements."
+        )
+        with st.expander("Imported extraction evidence"):
+            st.text(f"Title: {review.title_quote}")
+            st.text(f"Provider: {review.provider_quote or 'Not stated'}")
+            st.text(f"Description: {review.description_quote}")
+            for quote in (*review.requirement_quotes, *review.deadline_quotes):
+                st.text(quote)
+            st.caption(f"Extraction: {review.model_provider} / {review.model}. "
+                       f"Prompt {review.prompt_version}; normalization {review.normalization_version}.")
     with st.expander("Read the source excerpt"):
         st.text(opportunity.source.text)
     st.caption(

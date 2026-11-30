@@ -86,6 +86,8 @@ Before starting any implementation or modification, an AI agent must read `produ
 - Persistence and external services are accessed through narrow interfaces.
 - Prefer a modular monolith over microservices.
 - Prefer a simple bounded controller over a graph framework until a real workflow requires it.
+- Use at most one discovery coordinator for the MVP. Do not turn profile, extraction, eligibility, ranking, drafting or monitoring into separate agents without an independent permission, tool, schedule, lifecycle or failure boundary.
+- Name a component an agent only when it can make a bounded runtime choice among tools or actions; name deterministic sequences controllers, services, jobs or workflows.
 - Keep functions small, typed and testable.
 - Validate inputs at boundaries.
 - Avoid global mutable business state.
@@ -105,6 +107,8 @@ Before starting any implementation or modification, an AI agent must read `produ
 ## 10. UX and accessibility
 
 - Show source, freshness, eligibility and confidence near the decision they support.
+- Present eligible and open recommendations separately from unknown, ambiguous, ineligible and closed records.
+- Call the numeric heuristic a relevance score, not a probability of success or proof of fit.
 - Use plain language and explain what the user should do next.
 - Do not use color as the only status signal.
 - Support keyboard navigation and visible focus.

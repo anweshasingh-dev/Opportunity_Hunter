@@ -22,6 +22,8 @@ The interface should make a complex decision feel calm and inspectable. The user
 
 ## 3. Information architecture
 
+The current build exposes Discover, Live sources, Profile, Saved and Activity. The target MVP adds application follow-through only after live personalized discovery works; it does not add a separate page for every internal component.
+
 Primary navigation:
 
 1. **Home** — priorities, deadlines, refresh health and recent activity
@@ -64,6 +66,13 @@ Controls:
 - freshness filter;
 - sort by fit, deadline or recently changed.
 
+Results are separated into user-meaningful lanes rather than mixed into one apparently confident ranking:
+
+1. **Recommended** — eligible and currently open or rolling;
+2. **Check before applying** — unknown or ambiguous eligibility;
+3. **Not eligible** — at least one supported hard rule fails;
+4. **Closed or stale** — not currently actionable or due for source review.
+
 Opportunity card:
 
 - type and provider;
@@ -71,7 +80,7 @@ Opportunity card:
 - deadline with timezone;
 - deadline purpose (application, paper submission, registration or enrollment);
 - eligibility badge;
-- fit score with short reason;
+- relevance band or relevance score with a short reason;
 - freshness/source state;
 - up to three matched facts;
 - Save and View evidence actions.
@@ -88,8 +97,8 @@ Recommended layout:
 | Opportunity title                            Deadline: 06 Dec |
 | Provider                                     [Save] [Apply]   |
 +-----------------------------+--------------------------------+
-| Match summary               | Eligibility evidence           |
-| 84 / 100                    | ✓ Location: India               |
+| Relevance summary           | Eligibility evidence           |
+| Strong · 84 / 100 heuristic | ✓ Location: India               |
 | Goal 25/25                  | ✓ Study level: undergraduate    |
 | Skills 16/20                | ? Income proof: missing         |
 | Readiness 12/15             | ! Age wording: ambiguous        |
@@ -103,7 +112,7 @@ Required elements:
 - official-source link;
 - retrieval/freshness label;
 - deterministic eligibility result;
-- score breakdown;
+- relevance breakdown, clearly labeled as a sorting heuristic rather than a probability;
 - criterion evidence;
 - missing information;
 - source excerpt or reference;
@@ -159,6 +168,8 @@ Use a readable timeline:
 - provider failure and fallback.
 
 Each item can expand to source, inputs, concise reason and result. Do not reveal hidden chain-of-thought.
+
+Use truthful operational names. A fixture reload is a **demo catalog refresh**, extraction is a **source extraction**, and scheduled deadline checking is a **monitoring job**. Reserve **discovery agent** for a bounded runtime that actually generates queries or selects among approved search tools.
 
 ### 4.7 Profile and evidence
 
@@ -252,6 +263,8 @@ Action: Complete synthetic profile.
 
 Show stages: finding official pages, extracting fields, validating records and checking changes.
 
+For fixture mode, say “Refreshing demo catalog” rather than implying that the system searched the web.
+
 ### Source unavailable
 
 Message: “The official page could not be refreshed. Showing the last verified snapshot from [date].”  
@@ -304,12 +317,18 @@ Have a fallback recording and fixture mode ready before submission day.
 - Say “Prepare reminder” before approval and “Reminder created” only after provider confirmation.
 - Use action-oriented errors: what happened, what remains safe and what the user can do.
 - Avoid anthropomorphic claims such as “I know” when the system has only inferred.
+- Prefer task language such as “Find live opportunities”, “Why this matches”, “What could not be verified” and “Next action”.
+- Avoid generic promotional headings such as “Your next chapter”, “possibilities” or repeated “AI-powered” labels.
+- Say “relevance score” or a relevance band, never “96% likely” or language that resembles a probability of selection.
+- Describe internal stages and tools plainly; do not give every service an agent persona.
 
 ## 12. Design acceptance criteria
 
 - A first-time user can find the best match and its source within 30 seconds.
 - Eligibility evidence is visible without opening a developer trace.
 - Unknown and ambiguous criteria are distinguishable.
+- Recommended, needs-review, ineligible and closed records are visually separated.
+- Fixture refreshes and live discovery are named differently.
 - The application workspace never implies that an application was submitted.
 - Approval shows exact payload and consequence.
 - The full demo remains understandable with external integrations disabled.

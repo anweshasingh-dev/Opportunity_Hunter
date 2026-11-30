@@ -22,21 +22,21 @@ with st.sidebar:
     st.caption("A little direction. A lot of possibility.")
     st.divider()
     st.badge("Demo workspace", color="violet", icon=":material/science:")
-    st.caption("Explore 24 fictional opportunities across 9 categories.")
+    st.caption("Browse demo opportunities and reviewed live imports across 9 categories.")
     st.date_input(
         "Scenario date", key="scenario_date",
         help="Eligibility and deadlines use 20:30 IST on this date. Activity uses actual action times.",
     )
     st.caption("Internships · Jobs · Research · Learning · Funding · Challenges")
     st.divider()
-    st.caption("Your changes are saved locally. Live sources offers a separate official-page extraction preview.")
+    st.caption("Your changes are saved locally. Review and import official listings through Live sources.")
 
 page = st.navigation(
     [
         st.Page("app_pages/discover.py", title="Discover", icon=":material/explore:", default=True,
                 help="Browse categories and inspect evidence-backed eligibility."),
         st.Page("app_pages/live_sources.py", title="Live sources", icon=":material/public:",
-                help="Extract an approved official page and review source quotes."),
+                help="Extract an approved official page, review rules and dates, and import it into Discover."),
         st.Page("app_pages/profile.py", title="Profile", icon=":material/person:",
                 help="Edit the synthetic profile and verify the facts used in eligibility checks."),
         st.Page("app_pages/saved.py", title="Saved", icon=":material/bookmarks:",

@@ -14,6 +14,7 @@ class ActivityKind(StrEnum):
     MATCH_REMOVED = "match_removed"
     ELIGIBILITY_CHECKED = "eligibility_checked"
     AGENT_RUN = "agent_run"
+    OPPORTUNITY_IMPORTED = "opportunity_imported"
 
 
 class ActivityEvent(DomainModel):

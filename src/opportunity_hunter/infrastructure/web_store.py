@@ -2,7 +2,7 @@
 
 import os
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 from opportunity_hunter.application.catalog import CatalogService, OpportunityMatch
@@ -14,6 +14,12 @@ from opportunity_hunter.application.discovery_agent import (
     persist_trace,
 )
 from opportunity_hunter.application.profiles import ProfileService
+from opportunity_hunter.application.ingestion import (
+    ImportDecision, ImportResult, ImportReviewError, ReviewedImportService,
+)
+from opportunity_hunter.domain.models.extraction import LivePreview
+from opportunity_hunter.infrastructure.public_source import APPROVED_SOURCES
+from opportunity_hunter.infrastructure.persistence.errors import DuplicateOpportunityError, SnapshotConflictError
 from opportunity_hunter.domain.models.activity import ActivityEvent, ActivityKind
 from opportunity_hunter.domain.models.profile import FactValue, ProfileField, UserProfile
 from opportunity_hunter.infrastructure.fixtures import FixtureOpportunitySource, FixtureSet
@@ -116,6 +122,24 @@ class WebStore:
                     occurred_at=failure.trace.run.finished_at,
                 ))
             return failure.trace
+
+    def import_preview(
+        self, preview: LivePreview, decision: ImportDecision, *, as_of: datetime,
+    ) -> ImportResult:
+        try:
+            with self.database.transaction() as connection:
+                connection.execute("BEGIN IMMEDIATE")
+                return ReviewedImportService(
+                    SQLiteOpportunityRepository(connection), SQLiteProfileRepository(connection),
+                    SQLiteEvaluationRepository(connection), SQLiteActivityRepository(connection),
+                    approved_urls=frozenset(url for _, url in APPROVED_SOURCES.values()),
+                ).import_preview(
+                    DEMO_PROFILE_ID, preview, decision, as_of=as_of, now=datetime.now(timezone.utc),
+                )
+        except (DuplicateOpportunityError, SnapshotConflictError):
+            raise ImportReviewError(
+                "The catalog already contains a conflicting source record. Fetch a new preview."
+            ) from None
 
     def set_saved(self, opportunity_id: str, *, saved: bool) -> None:
         with self.database.transaction() as connection:

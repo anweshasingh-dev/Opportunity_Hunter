@@ -59,6 +59,7 @@ def validate_fact_value(field: ProfileField, value: FactValue) -> FactValue:
     elif field in NUMBER_FIELDS:
         if type(value) not in {int, float}:
             raise ValueError(f"{field.value} requires a number, not a boolean or text")
+        assert isinstance(value, (int, float))
         if value < 0:
             raise ValueError(f"{field.value} cannot be negative")
         if field == ProfileField.MARKS_PERCENTAGE and value > 100:
