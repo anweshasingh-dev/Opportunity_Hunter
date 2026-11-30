@@ -29,12 +29,14 @@ with st.sidebar:
     )
     st.caption("Internships · Jobs · Research · Learning · Funding · Challenges")
     st.divider()
-    st.caption("Your changes are saved locally. This demo does not search the live web yet.")
+    st.caption("Your changes are saved locally. Live sources offers a separate official-page extraction preview.")
 
 page = st.navigation(
     [
         st.Page("app_pages/discover.py", title="Discover", icon=":material/explore:", default=True,
                 help="Browse categories and inspect evidence-backed eligibility."),
+        st.Page("app_pages/live_sources.py", title="Live sources", icon=":material/public:",
+                help="Extract an approved official page and review source quotes."),
         st.Page("app_pages/profile.py", title="Profile", icon=":material/person:",
                 help="Edit the synthetic profile and verify the facts used in eligibility checks."),
         st.Page("app_pages/saved.py", title="Saved", icon=":material/bookmarks:",

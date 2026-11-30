@@ -1,6 +1,6 @@
 # Setup
 
-The web interface, models, SQLite repositories and eligibility engine are implemented. This milestone runs locally with synthetic data and requires no external account or API key.
+The offline web interface runs locally with synthetic data and requires no API key. Live sources additionally offers a Gemini extraction preview from one approved official page.
 
 ## Local prerequisites
 
@@ -30,7 +30,7 @@ uv run python -m unittest discover -s tests -v
 
 uv creates .venv and installs the project plus the versions in uv.lock. No activation is necessary.
 
-Web configuration comes from environment variables, not .env:
+Core web storage configuration comes from process environment variables. The separate Live sources feature reads LLM settings from .env:
 
 - OPPORTUNITY_HUNTER_DB: optional SQLite path; defaults to data/web_demo.db.
 - OPPORTUNITY_HUNTER_FIXTURES: optional fixture directory; defaults to fixtures.
@@ -54,7 +54,13 @@ uv run ty check streamlit_app.py app_pages src/opportunity_hunter/presentation s
 
 ## Planned environment variables
 
-The API variables in [.env.example](.env.example) are reserved for future integrations. Neither entry point reads .env. The web app uses the environment settings above; the CLI uses --db. A later drafting milestone will select one model provider. Olostep, n8n, Google and Crustdata remain optional.
+Live sources reads LLM_PROVIDER, LLM_MODEL, LLM_API_KEY and LLM_MAX_COST_PER_RUN from [.env.example](.env.example)'s local .env counterpart. Existing process environment values take precedence. Values are read without interpolation and without updating the process environment.
+
+Keep your existing .env. If none exists, copy .env.example, then paste your Gemini key into LLM_API_KEY. Defaults are Gemini, gemini-3.5-flash-lite and a $0.03 preflight token-cost limit per attempt. No API call happens when the page loads or reruns. Click Fetch and extract to make one bounded request.
+
+The current preview supports Google's Machine Learning Crash Course. Source quotes, retrieval time and estimated token usage/cost are shown. It does not import records, establish eligibility, normalize deadlines, or search arbitrary pages. Missing information stays missing.
+
+The original CLI does not load .env. Olostep, n8n, Google OAuth and Crustdata integrations remain pending; their keys are not required for this preview. Secret values are never shown in the interface or errors.
 
 ## Service-account checklist
 

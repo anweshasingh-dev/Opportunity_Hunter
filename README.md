@@ -2,7 +2,7 @@
 
 Opportunity Hunter is an AI-assisted opportunity and application manager for students, researchers and professionals. It supports internships, jobs, research conferences, learning opportunities, scholarships, hackathons, fellowships, grants and competitions.
 
-> Status: the web interface, data models, synthetic fixtures, SQLite persistence, deterministic eligibility, transparent ranking and a bounded fixture discovery agent are implemented. Live discovery, drafting and external reminders remain future milestones.
+> Status: the web interface, data models, synthetic fixtures, SQLite persistence, deterministic eligibility, transparent ranking and a bounded fixture discovery agent are implemented. A Gemini-powered official-page extraction preview is available under Live sources. Broad live discovery, catalog ingestion, drafting and external reminders remain future milestones.
 
 ## Run the current milestone
 
@@ -24,6 +24,23 @@ Open the local URL printed by Streamlit, usually http://localhost:8501.
 The web app uses data/web_demo.db, separate from the CLI demonstration. Profile edits and bookmarks survive a browser refresh and server restart. Browsing previews eligibility without adding history; Record eligibility checks stores a full run.
 
 Unsaved profile drafts stay in the current browser session after field changes and page navigation. Save profile is the only action that persists them to SQLite. The sidebar scenario date controls eligibility and deadlines; activity timestamps record actual action times.
+
+## Try the live extraction preview
+
+The offline app still runs without keys. To test Gemini:
+
+1. Copy .env.example to .env only if .env does not already exist.
+2. Set LLM_API_KEY locally; use LLM_PROVIDER=gemini and LLM_MODEL=gemini-3.5-flash-lite.
+3. Start or refresh the app, open Live sources and click Fetch and extract.
+4. Inspect the official source link, fetched time, field quotes, missing deadline/requirements, and estimated token cost.
+
+Only an explicit click makes a network/model call. The current approved source is Google's Machine Learning Crash Course. No profile data is sent. The preview is kept in the browser session, is not added to SQLite or Discover, and does not evaluate eligibility. Category is a model classification; quotes are checked for literal support, which does not establish meaning or completeness. Requirements on linked pages are not fetched.
+
+Each attempt uses at most one generation request, an 18,000-byte page-text limit, 2,048 output tokens, a 25-second model HTTP timeout, no SDK retries or model tools, and a preflight token-cost estimate capped at $0.03 by default. Set LLM_MAX_COST_PER_RUN to change that limit. This is an estimate based on configured rates, not a provider billing cap; search/tool fees and taxes are excluded. Unknown model pricing fails closed.
+
+The reader permits only curated HTTPS source URLs, checks robots.txt, rejects redirects and unsupported content, and limits response size and fetch duration. API errors and invalid evidence produce safe messages; the offline catalog and previous successful preview stay available.
+
+The live verification and limitations are recorded in [docs/evaluations/live-extraction.md](docs/evaluations/live-extraction.md).
 
 The original CLI remains available:
 
@@ -94,7 +111,7 @@ A student can create a synthetic demo profile, view a curated set of opportuniti
 - Optional Olostep adapter for permitted public-web discovery and extraction
 - Optional n8n workflows for scheduled refreshes and reminders
 
-The current app uses Streamlit, Pydantic and Python's sqlite3. uv.lock records exact versions. The interface uses Streamlit's native navigation, responsive containers and project theme; provider adapters remain a later milestone.
+The app uses Streamlit, Pydantic and Python's sqlite3; Live sources additionally uses google-genai, python-dotenv and httpx. uv.lock records exact versions. The interface uses Streamlit's native navigation, responsive containers and project theme; provider adapters remain a later milestone.
 
 ## Next milestone
 

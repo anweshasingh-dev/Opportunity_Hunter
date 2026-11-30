@@ -26,7 +26,8 @@
 - [x] Add UI workflows and check the running app at desktop/phone widths.
 - [x] Implement deterministic transparent ranking.
 - [x] Implement a bounded, auditable fixture discovery agent.
-- [ ] Implement verified live discovery.
+- [x] Add a Gemini-backed, evidence-checked preview for one approved official page.
+- [ ] Implement broader verified live discovery and reviewed catalog ingestion.
 - [ ] Add application checklists, drafting and reminders.
 
 Current date: **28 November 2026**  
@@ -44,7 +45,7 @@ Practical strategy: protect the final day for video, README and submission.
 
 - [x] **P0** Use students, researchers and professionals as the product audience; start with a synthetic Indian undergraduate demo.
 - [x] **P0** Confirm expanded opportunity categories with the user.
-- [ ] **P0** Select one LLM provider and define a small budget.
+- [x] **P0** Select Gemini for the extraction preview with a default $0.03 estimated token-cost limit per request.
 - [ ] **P0** Decide whether Olostep is live in the demo or an optional refresh.
 - [ ] **P0** Choose an open-source license.
 - [ ] **P0** Decide local-only versus optional deployment.
@@ -72,7 +73,7 @@ Recommended defaults: use a local demo, fixture-first data, one model provider, 
 - [ ] **P0** Add license.
 - [x] **P0** Create pyproject.toml and lock the minimum dependencies.
 - [x] **P0** Create modular domain/application/infrastructure, test and fixture structure.
-- [ ] **P0** Add configuration loading and secret redaction.
+- [x] **P0** Add local LLM configuration loading, masked secret values and sanitized provider errors.
 - [x] **P0** Create one synthetic profile and 24 opportunity fixtures.
 - [x] **P0** Prove one CLI slice: load profile → evaluate criteria → save results.
 - [ ] **P0** Add basic lint, format and test commands.

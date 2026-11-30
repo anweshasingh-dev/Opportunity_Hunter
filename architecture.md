@@ -497,3 +497,15 @@ Deploy only after the local flow and video are safe. A deployed version must not
 - Native theme and responsive grids follow the installed Streamlit skill. No custom CSS is required.
 - Discover defaults to best-fit sorting; cards show a short score reason and details expose every weighted component. Hard-rule failures remain inspectable but are not ranked.
 - Discover can run the bounded fixture refresh; Activity exposes its phase, typed tool, risk class, structured inputs/outputs, limits and outcome.
+
+## Live extraction preview milestone - 30 November 2026
+
+The first live slice is a separate preview, not an extension of the fixture agent's transaction. LiveExtractionService accepts SourceReader and OpportunityExtractor protocols. OfficialPageReader fetches a curated official page under robots, redirect, size and timeout rules. GeminiOpportunityExtractor makes one schema-constrained SDK call; the application then checks literal source support for every returned factual value, requirement and deadline.
+
+Provider-specific code lives in infrastructure/gemini.py. Local configuration lives in infrastructure/config.py, uses SecretStr, merges environment values over .env without interpolation, and never publishes raw provider errors. The model SDK receives only the public source text and extraction instructions, not the applicant profile, tools, or credentials in prompts.
+
+app_pages/live_sources.py makes calls only on Fetch and extract and keeps the last successful LivePreview in session state. Previews are not persisted, ranked, treated as verified eligibility, or automatically added to the catalog. Category is a model classification; quote validation checks literal support rather than completeness or correct interpretation. Deadline strings stay as quotes until deterministic normalization and reviewed criterion mapping are implemented.
+
+Current bounds: one approved page, one generation call, no SDK retries, 18 KB of page text, 2,048 output tokens, a 25-second model HTTP timeout, and a $0.03 preflight estimated token-cost limit. The cost estimate uses explicitly configured model rates; an unknown model is rejected. HTTP phase timeouts and response-loop checks bound fetching, but are not a separate process watchdog. Model rate changes require review.
+
+See docs/evaluations/live-extraction.md for the verified sample and remaining limits. LangChain and LangGraph remain unused.
