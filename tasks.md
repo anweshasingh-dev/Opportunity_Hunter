@@ -31,9 +31,10 @@
 - [x] Resolve repository-wide type-check findings; full ty check passes.
 - [x] Implement one profile-informed, verified live-discovery path through a replaceable search adapter.
 - [x] Separate eligible/open recommendations from needs-review, ineligible and closed/stale records.
-- [ ] Add application checklists, drafting and reminders.
+- [x] Add persistent application workspaces and deterministic requirement checklists.
+- [ ] Add verified drafting and reminders.
 
-Current date: **1 December 2026**
+Current date: **2 December 2026**
 
 Submission deadline: **6 December 2026, 11:59 pm IST**  
 Practical strategy: protect the final day for video, README and submission.
@@ -116,7 +117,7 @@ Recommended defaults: use a local demo, fixture fallback, one model provider, on
 ### Day 4 — 2 Dec: application workspace and verified drafting
 
 - [ ] **P0** Implement save/dismiss and workflow states.
-- [ ] **P0** Create checklist from opportunity requirements.
+- [x] **P0** Create checklist from opportunity requirements.
 - [ ] **P0** Implement verified fact allowlist.
 - [ ] **P0** Add provider-neutral structured drafting adapter.
 - [ ] **P0** Validate draft claims against fact IDs.
@@ -214,8 +215,8 @@ Recommended defaults: use a local demo, fixture fallback, one model provider, on
 
 - [x] Save
 - [ ] Dismiss with an explicit relevance reason
-- [ ] Application workspace
-- [ ] Requirement checklist
+- [x] Application workspace
+- [x] Requirement checklist
 - [ ] Verified fact allowlist
 - [ ] Structured draft
 - [ ] Claim validation
@@ -323,4 +324,4 @@ Delivered the Olostep adapter, approved-source fallback, verified-keyword query 
 
 120 automated tests and the full type check pass. Real-runtime learning search, repeat-run model skipping, explicit import and a two-source fallback scan passed using an isolated database. See docs/evaluations/live-discovery.md. Internship/job/conference controls and routing are implemented; those categories have not yet received the same real-provider extraction check.
 
-Next: build the application workspace and verified-fact drafting. No applications, reminders or external messages were sent.
+Next: add verified-fact drafting to the application workspace. No applications, reminders or external messages were sent.

@@ -9,11 +9,11 @@ from opportunity_hunter.presentation.view_models.catalog import format_datetime
 workspace = current_store().load(as_of=scenario_time())
 st.caption("A CLEAR RECORD")
 st.title("Your activity", anchor=False)
-st.caption("Profile edits, bookmarks, and checks are saved here. Browsing does not add history.")
+st.caption("Profile edits, bookmarks, application checklists and checks are saved here. Browsing does not add history.")
 render_agent_runs(workspace.agent_runs)
 st.subheader("Local activity", anchor=False)
 if not workspace.activity:
-    st.info("No activity yet. Edit your profile, save an opportunity, or record eligibility checks.")
+    st.info("No activity yet. Edit your profile, save or start an opportunity, or record eligibility checks.")
 for event in workspace.activity:
     with st.container(border=True):
         st.markdown(f"**{event.title}**")

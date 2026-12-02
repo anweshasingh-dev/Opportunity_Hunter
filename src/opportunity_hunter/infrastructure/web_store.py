@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from opportunity_hunter.application.catalog import CatalogService, OpportunityMatch
+from opportunity_hunter.application.applications import ApplicationService, StartApplicationResult
 from opportunity_hunter.application.discovery_agent import (
     AgentLimits,
     AgentRunFailure,
@@ -25,9 +26,13 @@ from opportunity_hunter.domain.models.discovery import DiscoveryCandidate, Disco
 from opportunity_hunter.infrastructure.persistence.discovery_repository import SQLiteDiscoveryRepository
 from opportunity_hunter.infrastructure.persistence.errors import DuplicateOpportunityError, SnapshotConflictError
 from opportunity_hunter.domain.models.activity import ActivityEvent, ActivityKind
+from opportunity_hunter.domain.models.application import ApplicationWorkspace, ChecklistItemState
 from opportunity_hunter.domain.models.profile import FactValue, ProfileField, UserProfile
 from opportunity_hunter.infrastructure.fixtures import FixtureOpportunitySource, FixtureSet
 from opportunity_hunter.infrastructure.persistence.agent_repository import SQLiteAgentRunRepository
+from opportunity_hunter.infrastructure.persistence.application_repository import (
+    SQLiteApplicationWorkspaceRepository,
+)
 from opportunity_hunter.infrastructure.persistence.activity_repository import SQLiteActivityRepository
 from opportunity_hunter.infrastructure.persistence.database import Database
 from opportunity_hunter.infrastructure.persistence.evaluation_repository import SQLiteEvaluationRepository
@@ -63,7 +68,7 @@ class Workspace:
 
 
 class WebStore:
-    schema_version: ClassVar[int] = 4
+    schema_version: ClassVar[int] = 5
 
     def __init__(self, settings: WebSettings) -> None:
         self.settings = settings
@@ -154,6 +159,45 @@ class WebStore:
     def set_saved(self, opportunity_id: str, *, saved: bool) -> None:
         with self.database.transaction() as connection:
             self._catalog(connection).set_saved(DEMO_PROFILE_ID, opportunity_id, saved=saved)
+
+    def start_application(
+        self, opportunity_id: str, *, as_of: datetime,
+    ) -> StartApplicationResult:
+        with self.database.transaction() as connection:
+            return ApplicationService(
+                SQLiteProfileRepository(connection),
+                SQLiteOpportunityRepository(connection),
+                SQLiteSavedMatchRepository(connection),
+                SQLiteApplicationWorkspaceRepository(connection),
+                SQLiteActivityRepository(connection),
+            ).start(
+                DEMO_PROFILE_ID, opportunity_id, as_of=as_of,
+                now=datetime.now(timezone.utc),
+            )
+
+    def applications(self) -> tuple[ApplicationWorkspace, ...]:
+        with self.database.transaction() as connection:
+            return SQLiteApplicationWorkspaceRepository(connection).list(DEMO_PROFILE_ID)
+
+    def application(self, workspace_id: str) -> ApplicationWorkspace | None:
+        with self.database.transaction() as connection:
+            workspace = SQLiteApplicationWorkspaceRepository(connection).get(workspace_id)
+            return workspace if workspace and workspace.profile_id == DEMO_PROFILE_ID else None
+
+    def update_application_checklist(
+        self, workspace_id: str, states: dict[str, ChecklistItemState], *, as_of: datetime,
+    ) -> ApplicationWorkspace:
+        with self.database.transaction() as connection:
+            return ApplicationService(
+                SQLiteProfileRepository(connection),
+                SQLiteOpportunityRepository(connection),
+                SQLiteSavedMatchRepository(connection),
+                SQLiteApplicationWorkspaceRepository(connection),
+                SQLiteActivityRepository(connection),
+            ).update_states(
+                DEMO_PROFILE_ID, workspace_id, states, as_of=as_of,
+                now=datetime.now(timezone.utc),
+            )
 
     def record_checks(self, *, as_of: datetime) -> int:
         with self.database.transaction() as connection:

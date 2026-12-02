@@ -2,7 +2,7 @@
 
 Opportunity Hunter is an evidence-backed opportunity discovery and application-planning tool for students, researchers and professionals. It supports internships, jobs, research conferences, learning opportunities, scholarships, hackathons, fellowships, grants and competitions.
 
-> Status: the offline catalog, deterministic eligibility, relevance ranking, four recommendation lanes, bounded live discovery, persistent candidate review and reviewed import are implemented. Application checklists, drafting and external reminders remain future milestones.
+> Status: the offline catalog, deterministic eligibility, relevance ranking, four recommendation lanes, bounded live discovery, persistent candidate review, reviewed import and application checklists are implemented. Drafting and external reminders remain future milestones.
 
 ## Run the current milestone
 
@@ -20,9 +20,10 @@ Open the local URL printed by Streamlit, usually http://localhost:8501.
 - Demo catalog refresh: reload and verify trusted fixtures through a bounded observe/plan/act/verify/update loop. This is not live web discovery.
 - Profile: edit the synthetic applicant; Save creates a new profile version.
 - Saved: add/remove bookmarks and revisit their current eligibility.
+- Applications: start from a saved opportunity, review a deterministic evidence/deadline checklist and persist missing, ready or completed states.
 - Activity: view persisted profile, bookmark, evaluation and discovery-agent actions, including structured run steps.
 
-The web app uses data/web_demo.db, separate from the CLI demonstration. Profile edits and bookmarks survive a browser refresh and server restart. Browsing previews eligibility without adding history; Record eligibility checks stores a full run.
+The web app uses data/web_demo.db, separate from the CLI demonstration. Profile edits, bookmarks and application workspaces survive a browser refresh and server restart. Browsing previews eligibility without adding history; Record eligibility checks stores a full run.
 
 Unsaved profile drafts stay in the current browser session after field changes and page navigation. Save profile is the only action that persists them to SQLite. The sidebar scenario date controls eligibility and deadlines; activity timestamps record actual action times.
 
@@ -91,7 +92,7 @@ All 24 fixture listings and the profile are **synthetic**. Their example.org URL
 
 ~~~text
 src/opportunity_hunter/
-  domain/models/                 Profiles, criteria, opportunities, evaluations, fit scores and agent traces
+  domain/models/                 Profiles, opportunities, evaluations, application checklists and agent traces
   domain/services/               Deterministic comparison, eligibility and ranking rules
   application/                   Repository ports, matching use cases and bounded catalog/discovery coordination
   presentation/components/       Shared opportunity cards and evidence view
@@ -106,18 +107,18 @@ tests/unit/                      Model validation, eligibility and ranking
 tests/integration/               Persistence and complete matching workflow
 tests/ui/                        Page and widget workflows with AppTest
 streamlit_app.py                 Web entry point and native navigation
-app_pages/                       Thin Discover, Profile, Saved and Activity scripts
+app_pages/                       Thin Discover, Profile, Saved, Applications and Activity scripts
 ~~~
 
 Domain logic has no dependency on SQLite, Streamlit or external providers. The application layer uses repository interfaces. The CLI wires those interfaces to concrete storage implementations.
 
-Run uv run ty check to type-check the full repository. The 126 tests cover recommendation lanes, live search contracts, bounded discovery, candidate persistence, review UI, reviewed imports, source history, replay protection, rollback and all 24 labeled scenarios plus invalid data, every comparison operator, incomplete evidence, soft preferences, deterministic fit components, hard-failure exclusion, deadline boundaries, conference deadline selection, database reloads, version history, duplicate prevention, idempotent agent refresh and transaction rollback when an agent budget stops a run.
+Run uv run ty check to type-check the full repository. The 133 tests cover application workspace persistence and UI, deterministic checklists, profile-fact locks, recommendation lanes, live search contracts, bounded discovery, candidate persistence, reviewed imports, source history, replay protection, rollback and all 24 labeled eligibility scenarios.
 
 ## Target MVP outcome
 
-The implemented milestone lets a student edit a synthetic demo profile, browse a curated catalog, understand eligibility and relevance, inspect evidence, search approved sources, review/import candidates and save opportunities.
+The implemented milestone lets a student edit a synthetic demo profile, browse a curated catalog, understand eligibility and relevance, inspect evidence, search approved sources, review/import candidates, save opportunities and track an application checklist.
 
-The target hackathon MVP additionally lets the student prepare an evidence-backed application checklist and draft, and approve reminder proposals without the system submitting anything on their behalf. These target capabilities must not be presented as implemented until their end-to-end flows and failure paths pass.
+The target hackathon MVP additionally lets the student prepare a verified-fact draft and approve reminder proposals without the system submitting anything on their behalf. These target capabilities must not be presented as implemented until their end-to-end flows and failure paths pass.
 
 ## Planning documents
 
@@ -143,7 +144,7 @@ The app uses Streamlit, Pydantic and Python's sqlite3; Live sources additionally
 
 ## Next milestone
 
-Build an application workspace with requirement checklists and verified-fact drafting. Those features are not part of the current live-discovery milestone.
+Add verified-fact drafting inside the application workspace, with claim validation and a deterministic no-model fallback.
 
 The fixture catalog refresh stays separate from real search. There is one discovery coordinator with explicit read-only tools; extraction, profile, eligibility and ranking remain ordinary services. LangChain, LangGraph and ADK are not required.
 

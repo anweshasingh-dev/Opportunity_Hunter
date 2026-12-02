@@ -558,3 +558,9 @@ Current limits are four supported live categories, up to four search calls and r
 Search failures or zero approved links select curated seed pages. Other source failures preserve successful candidates and yield a partial/failed run; budget exhaustion yields stopped. None of these outcomes import catalog records automatically. Missing or unsupported requirements/deadlines retain the existing conservative unknown/ambiguous behavior.
 
 Real-provider checks, replay behavior and automated coverage are recorded in docs/evaluations/live-discovery.md. No LangChain, LangGraph, ADK, scheduler or additional model dependency was added.
+
+## Application workspace milestone - 2 December 2026
+
+ApplicationService creates one idempotent workspace per saved profile/opportunity pair. The checklist is generated deterministically from the stored eligibility criteria, known deadlines and unresolved source wording; stable UUIDv5 identifiers preserve item identity. Missing verified profile facts stay explicit and locked until a later profile version supplies verified evidence. Users can then move items among missing, ready and completed without submitting anything externally.
+
+Migration 005 adds application_workspaces and ordered checklist_items with profile-version and source-snapshot foreign keys. SQLiteApplicationWorkspaceRepository round-trips the validated domain models. WebStore owns the transaction boundary, and the Applications page exposes counts, evidence excerpts, deadlines, missing profile facts and a batched checklist form. Starting a workspace and changing a checklist create Activity events.

@@ -36,6 +36,24 @@ def bookmark_button(match: OpportunityMatch, store: WebStore, *, prefix: str) ->
         st.rerun()
 
 
+def start_application_button(match: OpportunityMatch, store: WebStore, *, prefix: str) -> None:
+    if not match.saved:
+        return
+    if st.button(
+        "Start application", key=f"{prefix}_start_{match.opportunity.id}",
+        icon=":material/checklist:",
+    ):
+        result = store.start_application(
+            match.opportunity.id, as_of=match.evaluation.evaluated_at,
+        )
+        st.session_state["selected_application"] = result.workspace.id
+        st.session_state["flash"] = (
+            "Application workspace created." if result.created
+            else "Opened the existing application workspace."
+        )
+        st.switch_page("app_pages/applications.py")
+
+
 def render_cards(
     matches: tuple[OpportunityMatch, ...], store: WebStore, *, origin: str,
 ) -> None:
@@ -79,6 +97,7 @@ def render_cards(
                     st.session_state["detail_origin"] = origin
                     st.rerun()
                 bookmark_button(match, store, prefix=origin)
+                start_application_button(match, store, prefix=origin)
 
 
 def render_detail(match: OpportunityMatch, store: WebStore, *, origin: str) -> None:
@@ -96,7 +115,9 @@ def render_detail(match: OpportunityMatch, store: WebStore, *, origin: str) -> N
         st.badge(AVAILABILITY_LABELS[evaluation.availability.value], color="gray")
         st.badge("Synthetic listing" if opportunity.is_synthetic else "Source-linked listing", color="violet")
     st.markdown(opportunity.description)
-    bookmark_button(match, store, prefix=f"{origin}_detail")
+    with st.container(horizontal=True):
+        bookmark_button(match, store, prefix=f"{origin}_detail")
+        start_application_button(match, store, prefix=f"{origin}_detail")
     st.subheader("Fit score", anchor=False)
     if match.fit is None:
         st.warning("This opportunity is not ranked because a hard eligibility requirement fails.")

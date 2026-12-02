@@ -16,6 +16,7 @@ def initialize() -> WebStore:
     defaults = {
         "scenario_date": date(2026, 11, 28),
         "selected_opportunity": None,
+        "selected_application": None,
         "discover_view": "all",
         "detail_origin": "discover",
         "flash": None,

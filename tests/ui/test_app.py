@@ -94,6 +94,38 @@ class AppTests(unittest.TestCase):
         fresh.button(key="saved_save_internship-eligible").click().run()
         self.assertTrue(any("shortlist is empty" in item.value for item in fresh.info))
 
+    def test_start_application_and_complete_checklist_item(self) -> None:
+        from opportunity_hunter.domain.models.application import ChecklistItemState
+
+        self.app.multiselect(key="discover_categories").set_value(["internship"]).run()
+        self.app.button(key="discover_save_internship-eligible").click().run()
+        self.app.switch_page("app_pages/saved.py").run()
+        self.app.button(key="saved_start_internship-eligible").click().run()
+        self.assertFalse(self.app.exception)
+        self.assertTrue(any("Move from saved to submitted" in item.value for item in self.app.title))
+        self.assertTrue(any(item.label == "Missing" for item in self.app.metric))
+        # Make Applications the AppTest page before testing its rerun-based form workflow.
+        self.app.switch_page("app_pages/applications.py").run()
+        control = next(
+            item for item in self.app.segmented_control
+            if item.key and item.key.startswith("checklist_state_") and not item.disabled
+        )
+        control.set_value(ChecklistItemState.COMPLETED)
+        self.app.button(key="application_save_checklist").click().run()
+        self.assertFalse(self.app.exception)
+        # AppTest returns to the prior scripted page after an explicit switch-page rerun.
+        self.app.switch_page("app_pages/applications.py").run()
+        self.assertTrue(any(
+            item.label == "Completed" and item.value == "1" for item in self.app.metric
+        ))
+
+        fresh = AppTest.from_file(PROJECT_ROOT / "streamlit_app.py", default_timeout=15).run()
+        fresh.switch_page("app_pages/applications.py").run()
+        self.assertFalse(fresh.exception)
+        self.assertTrue(any(
+            item.label == "Completed" and item.value == "1" for item in fresh.metric
+        ))
+
     def test_profile_save_changes_eligibility_and_survives_new_session(self) -> None:
         self.app.switch_page("app_pages/profile.py").run()
         self.app.text_input(key="profile_country").set_value("Canada")

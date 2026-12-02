@@ -43,6 +43,8 @@ page = st.navigation(
                 help="Edit the synthetic profile and verify the facts used in eligibility checks."),
         st.Page("app_pages/saved.py", title="Saved", icon=":material/bookmarks:",
                 help="Revisit bookmarked opportunities and their current eligibility."),
+        st.Page("app_pages/applications.py", title="Applications", icon=":material/checklist:",
+                help="Track requirement evidence, deadlines and application readiness."),
         st.Page("app_pages/activity.py", title="Activity", icon=":material/history:",
                 help="See persisted profile edits, saved opportunities and evaluation runs."),
     ],

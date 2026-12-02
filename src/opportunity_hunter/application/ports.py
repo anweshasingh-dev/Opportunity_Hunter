@@ -5,6 +5,7 @@ from typing import Protocol
 
 from opportunity_hunter.domain.models.activity import ActivityEvent
 from opportunity_hunter.domain.models.agent import AgentRun, AgentStep
+from opportunity_hunter.domain.models.application import ApplicationWorkspace
 from opportunity_hunter.domain.models.eligibility import EligibilityEvaluation
 from opportunity_hunter.domain.models.opportunity import Opportunity, OpportunityType
 from opportunity_hunter.domain.models.profile import UserProfile
@@ -30,6 +31,15 @@ class SavedMatchRepository(Protocol):
     def save(self, profile_id: str, opportunity_id: str, *, saved_at: datetime) -> None: ...
     def remove(self, profile_id: str, opportunity_id: str) -> None: ...
     def list_ids(self, profile_id: str) -> tuple[str, ...]: ...
+
+
+class ApplicationWorkspaceRepository(Protocol):
+    def save(self, workspace: ApplicationWorkspace) -> None: ...
+    def get(self, workspace_id: str) -> ApplicationWorkspace | None: ...
+    def get_for_opportunity(
+        self, profile_id: str, opportunity_id: str,
+    ) -> ApplicationWorkspace | None: ...
+    def list(self, profile_id: str) -> tuple[ApplicationWorkspace, ...]: ...
 
 
 class ActivityRepository(Protocol):

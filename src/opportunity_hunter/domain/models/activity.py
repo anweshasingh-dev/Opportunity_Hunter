@@ -15,6 +15,8 @@ class ActivityKind(StrEnum):
     ELIGIBILITY_CHECKED = "eligibility_checked"
     AGENT_RUN = "agent_run"
     OPPORTUNITY_IMPORTED = "opportunity_imported"
+    APPLICATION_STARTED = "application_started"
+    CHECKLIST_UPDATED = "checklist_updated"
 
 
 class ActivityEvent(DomainModel):
