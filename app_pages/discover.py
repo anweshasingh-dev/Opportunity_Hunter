@@ -5,11 +5,19 @@ import streamlit as st
 from opportunity_hunter.presentation.components.opportunities import render_cards, render_detail
 from opportunity_hunter.presentation.state import clear_discover_filters, current_store, scenario_time
 from opportunity_hunter.presentation.view_models.catalog import (
-    AVAILABILITY_LABELS, CATEGORY_LABELS, ELIGIBILITY_LABELS, filter_matches,
+    AVAILABILITY_LABELS,
+    CATEGORY_LABELS,
+    ELIGIBILITY_LABELS,
+    RECOMMENDATION_LANE_DESCRIPTIONS,
+    RECOMMENDATION_LANE_LABELS,
+    RECOMMENDATION_LANE_ORDER,
+    filter_matches,
+    group_recommendation_lanes,
 )
 
 store = current_store()
-workspace = store.load(as_of=scenario_time())
+as_of = scenario_time()
+workspace = store.load(as_of=as_of)
 selected = st.session_state.get("selected_opportunity")
 detail = next((item for item in workspace.matches if item.opportunity.id == selected), None)
 
@@ -19,14 +27,6 @@ else:
     st.caption("YOUR NEXT CHAPTER")
     st.title("Find your next opportunity", anchor=False)
     st.caption("Explore a path, check the evidence, and keep what matters.")
-    metrics = st.grid(4)
-    metrics.metric("Opportunities", len(workspace.matches), border=True)
-    metrics.metric("Meet recorded requirements",
-                   sum(item.evaluation.status.value == "eligible" for item in workspace.matches), border=True)
-    metrics.metric("Need a closer look",
-                   sum(item.evaluation.status.value in {"unknown", "ambiguous"} for item in workspace.matches),
-                   border=True)
-    metrics.metric("Saved", sum(item.saved for item in workspace.matches), border=True)
     synthetic_count = sum(match.opportunity.is_synthetic for match in workspace.matches)
     st.caption(
         f"{synthetic_count} synthetic listings and {len(workspace.matches) - synthetic_count} "
@@ -80,7 +80,7 @@ else:
             key="discover_sort", width=220, persist_state="session",
         )
         limit = st.selectbox(
-            "Show up to", [6, 12, 24, "all"], key="discover_limit", width=150,
+            "Show per lane", [6, 12, 24, "all"], key="discover_limit", width=150,
             format_func=lambda value: "All" if value == "all" else str(value), persist_state="session",
         )
         if st.button("Run discovery agent", icon=":material/sync:", key="run_discovery_agent"):
@@ -99,11 +99,30 @@ else:
         workspace.matches, query=query, categories=tuple(categories), eligibility=eligibility,
         availability=availability, sort=sort, catalog_view=catalog_view or "all",
     )
-    visible_count = len(results) if limit == "all" else min(int(limit), len(results))
-    st.caption(f"Showing {visible_count} of {len(results)} matching opportunities")
-    if visible_count < len(results):
-        st.info('More matches are saved in the catalog. Choose "All" under "Show up to" to see them.')
-    if results:
-        render_cards(results[:visible_count], store, origin="discover")
-    else:
+    lanes = group_recommendation_lanes(results, as_of=as_of)
+    lane_metrics = st.grid(4)
+    for lane in RECOMMENDATION_LANE_ORDER:
+        lane_metrics.metric(RECOMMENDATION_LANE_LABELS[lane], len(lanes[lane]), border=True)
+
+    if not results:
         st.info("No opportunities match these filters. Clear a filter or try a broader search.")
+    else:
+        per_lane = None if limit == "all" else int(limit)
+        visible_count = sum(
+            len(matches) if per_lane is None else min(per_lane, len(matches))
+            for matches in lanes.values()
+        )
+        st.caption(f"Showing {visible_count} of {len(results)} matching opportunities across four lanes")
+        if visible_count < len(results):
+            st.info('More matches are saved in these lanes. Choose "All" under "Show per lane" to see them.')
+
+        for lane in RECOMMENDATION_LANE_ORDER:
+            matches = lanes[lane]
+            st.divider()
+            st.subheader(f"{RECOMMENDATION_LANE_LABELS[lane]} ({len(matches)})", anchor=False)
+            st.caption(RECOMMENDATION_LANE_DESCRIPTIONS[lane])
+            if not matches:
+                st.caption("No matches in this lane for the current filters.")
+                continue
+            visible = matches if per_lane is None else matches[:per_lane]
+            render_cards(visible, store, origin="discover")

@@ -60,7 +60,7 @@ class LiveSourceUITests(unittest.TestCase):
         self.assertTrue(any("quota is exhausted" in item.value for item in self.app.error))
         self.assertTrue(any("Machine Learning Crash Course" in item.value for item in self.app.text))
         self.app.switch_page("app_pages/discover.py").run()
-        self.assertEqual(self.app.metric[0].value, "24")
+        self.assertEqual(sum(int(metric.value) for metric in self.app.metric[:4]), 24)
 
     def test_missing_key_disables_request_without_blocking_offline_app(self) -> None:
         with patch(
@@ -97,7 +97,7 @@ class LiveSourceUITests(unittest.TestCase):
         self.app.button(key=f"discover_detail_save_{expected.id}").click().run()
         fresh = AppTest.from_file(PROJECT_ROOT / "streamlit_app.py", default_timeout=15).run()
         self.assertFalse(fresh.exception)
-        self.assertEqual(fresh.metric[0].value, "25")
+        self.assertEqual(sum(int(metric.value) for metric in fresh.metric[:4]), 25)
         fresh.switch_page("app_pages/saved.py").run()
         self.assertIn(f"saved_view_{expected.id}", [button.key for button in fresh.button])
         fresh.switch_page("app_pages/activity.py").run()

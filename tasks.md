@@ -30,7 +30,7 @@
 - [x] Add reviewed catalog import, source/rule provenance, deterministic normalization and restart persistence.
 - [x] Resolve repository-wide type-check findings; full ty check passes.
 - [x] Implement one profile-informed, verified live-discovery path through a replaceable search adapter.
-- [ ] Separate eligible/open recommendations from needs-review, ineligible and closed/stale records.
+- [x] Separate eligible/open recommendations from needs-review, ineligible and closed/stale records.
 - [ ] Add application checklists, drafting and reminders.
 
 Current date: **1 December 2026**
@@ -198,7 +198,7 @@ Recommended defaults: use a local demo, fixture fallback, one model provider, on
 - [ ] Profile-informed query planner with visible query strategies
 - [x] Replaceable live-search adapter, with Olostep as the first candidate
 - [ ] Bounded candidate selection and batch review/import
-- [ ] Recommendation lanes for eligible/open, needs-review, ineligible and closed/stale records
+- [x] Recommendation lanes for eligible/open, needs-review, ineligible and closed/stale records
 
 ### Epic C — Matching
 
@@ -323,4 +323,4 @@ Delivered the Olostep adapter, approved-source fallback, verified-keyword query 
 
 120 automated tests and the full type check pass. Real-runtime learning search, repeat-run model skipping, explicit import and a two-source fallback scan passed using an isolated database. See docs/evaluations/live-discovery.md. Internship/job/conference controls and routing are implemented; those categories have not yet received the same real-provider extraction check.
 
-Next: separate recommendation states, then build the application workspace and verified-fact drafting. No applications, reminders or external messages were sent.
+Next: build the application workspace and verified-fact drafting. No applications, reminders or external messages were sent.

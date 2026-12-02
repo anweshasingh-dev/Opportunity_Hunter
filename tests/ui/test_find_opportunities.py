@@ -46,7 +46,7 @@ class FindOpportunitiesTests(unittest.TestCase):
         store = WebStore(WebSettings(self.db,FIXTURE_PATH))
         self.assertEqual(len(store.discovery_candidates()),2)
         fresh = AppTest.from_file(PROJECT_ROOT/"streamlit_app.py",default_timeout=15).run()
-        self.assertEqual(fresh.metric[0].value,"24")
+        self.assertEqual(sum(int(metric.value) for metric in fresh.metric[:4]), 24)
         fresh.switch_page("app_pages/find_opportunities.py").run()
         self.assertFalse(fresh.exception)
         self.assertTrue(any(item.value=="Candidates awaiting review" for item in fresh.subheader))
@@ -65,7 +65,7 @@ class FindOpportunitiesTests(unittest.TestCase):
         self.assertFalse(self.app.exception)
         self.assertEqual(len(store.discovery_candidates()),1)
         fresh = AppTest.from_file(PROJECT_ROOT/"streamlit_app.py",default_timeout=15).run()
-        self.assertEqual(fresh.metric[0].value,"25")
+        self.assertEqual(sum(int(metric.value) for metric in fresh.metric[:4]), 25)
 
     def test_missing_search_key_disables_web_mode_but_scan_remains_available(self):
         self.app.selectbox(key="live_find_mode").select("web_search").run()

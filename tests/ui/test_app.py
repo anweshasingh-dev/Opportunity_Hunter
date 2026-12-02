@@ -53,6 +53,31 @@ class AppTests(unittest.TestCase):
         self.assertTrue(any(item.value == "95 / 100" for item in self.app.metric))
         self.assertTrue(any("Fit score components" in item.alt for item in self.app.table))
 
+    def test_recommendation_lanes_separate_actionable_and_non_actionable_matches(self) -> None:
+        headings = [item.value for item in self.app.subheader]
+        self.assertIn("Eligible and open (9)", headings)
+        self.assertIn("Needs review (7)", headings)
+        self.assertIn("Closed or stale (1)", headings)
+        self.assertIn("Ineligible (7)", headings)
+
+        self.app.selectbox(key="discover_limit").select("all").run()
+        view_keys = [
+            button.key for button in self.app.button
+            if button.key and button.key.startswith("discover_view_")
+        ]
+        self.assertLess(
+            view_keys.index("discover_view_scholarship-eligible"),
+            view_keys.index("discover_view_scholarship-income"),
+        )
+        self.assertLess(
+            view_keys.index("discover_view_scholarship-income"),
+            view_keys.index("discover_view_hackathon-expired"),
+        )
+        self.assertLess(
+            view_keys.index("discover_view_hackathon-expired"),
+            view_keys.index("discover_view_scholarship-country"),
+        )
+
     def test_save_detail_remove_and_fresh_session(self) -> None:
         self.app.multiselect(key="discover_categories").set_value(["internship"]).run()
         self.app.button(key="discover_save_internship-eligible").click().run()
@@ -193,7 +218,7 @@ class AppTests(unittest.TestCase):
         ).opportunity
         self.app.run()
         self.app.selectbox(key="discover_sort").select("title").run()
-        self.app.selectbox(key="discover_limit").select(24).run()
+        self.app.selectbox(key="discover_limit").select(6).run()
         self.assertNotIn(f"discover_view_{imported.id}", [b.key for b in self.app.button])
         self.assertTrue(any("More matches are saved" in item.value for item in self.app.info))
         self.app.selectbox(key="discover_limit").select("all").run()

@@ -1,12 +1,18 @@
 """Readable labels and list transforms, independent of Streamlit."""
 
 from datetime import datetime, timezone
+from enum import StrEnum
 from zoneinfo import ZoneInfo
 
 from opportunity_hunter.application.catalog import OpportunityMatch
-from opportunity_hunter.domain.models.eligibility import CheckStatus, EligibilityStatus
+from opportunity_hunter.domain.models.eligibility import (
+    AvailabilityStatus,
+    CheckStatus,
+    EligibilityStatus,
+)
 from opportunity_hunter.domain.models.opportunity import OpportunityType
 from opportunity_hunter.domain.models.profile import FactValue
+from opportunity_hunter.domain.services.ranking import REVIEW_SOURCE_DAYS
 
 CATEGORY_LABELS = {
     OpportunityType.SCHOLARSHIP: "Scholarships",
@@ -35,6 +41,41 @@ CHECK_LABELS = {
 }
 
 
+class RecommendationLane(StrEnum):
+    ELIGIBLE_OPEN = "eligible_open"
+    NEEDS_REVIEW = "needs_review"
+    CLOSED_STALE = "closed_stale"
+    INELIGIBLE = "ineligible"
+
+
+RECOMMENDATION_LANE_ORDER = (
+    RecommendationLane.ELIGIBLE_OPEN,
+    RecommendationLane.NEEDS_REVIEW,
+    RecommendationLane.CLOSED_STALE,
+    RecommendationLane.INELIGIBLE,
+)
+
+RECOMMENDATION_LANE_LABELS = {
+    RecommendationLane.ELIGIBLE_OPEN: "Eligible and open",
+    RecommendationLane.NEEDS_REVIEW: "Needs review",
+    RecommendationLane.CLOSED_STALE: "Closed or stale",
+    RecommendationLane.INELIGIBLE: "Ineligible",
+}
+
+RECOMMENDATION_LANE_DESCRIPTIONS = {
+    RecommendationLane.ELIGIBLE_OPEN: (
+        "Primary recommendations that meet recorded requirements and are open or rolling."
+    ),
+    RecommendationLane.NEEDS_REVIEW: (
+        "Eligibility or availability needs attention, including unknown, ambiguous or upcoming records."
+    ),
+    RecommendationLane.CLOSED_STALE: (
+        "The deadline has passed or the source snapshot is more than 30 days old."
+    ),
+    RecommendationLane.INELIGIBLE: "A recorded hard requirement is not met.",
+}
+
+
 def format_datetime(value: datetime) -> str:
     return value.astimezone(ZoneInfo("Asia/Kolkata")).strftime("%d %b %Y, %H:%M IST")
 
@@ -47,6 +88,40 @@ def format_value(value: FactValue | None) -> str:
     if isinstance(value, tuple):
         return ", ".join(value) or "None listed"
     return str(value)
+
+
+def recommendation_lane(match: OpportunityMatch, *, as_of: datetime) -> RecommendationLane:
+    """Place a match in one action-oriented lane without hiding hard failures."""
+    status = match.evaluation.status
+    availability = match.evaluation.availability
+    source_age = as_of - match.opportunity.source.retrieved_at
+
+    if status == EligibilityStatus.INELIGIBLE:
+        return RecommendationLane.INELIGIBLE
+    if (
+        availability == AvailabilityStatus.CLOSED
+        or source_age.days > REVIEW_SOURCE_DAYS
+    ):
+        return RecommendationLane.CLOSED_STALE
+    if (
+        status == EligibilityStatus.ELIGIBLE
+        and availability in {AvailabilityStatus.OPEN, AvailabilityStatus.ROLLING}
+        and source_age.total_seconds() >= 0
+    ):
+        return RecommendationLane.ELIGIBLE_OPEN
+    return RecommendationLane.NEEDS_REVIEW
+
+
+def group_recommendation_lanes(
+    matches: tuple[OpportunityMatch, ...], *, as_of: datetime,
+) -> dict[RecommendationLane, tuple[OpportunityMatch, ...]]:
+    """Preserve the current result order within each recommendation lane."""
+    grouped: dict[RecommendationLane, list[OpportunityMatch]] = {
+        lane: [] for lane in RECOMMENDATION_LANE_ORDER
+    }
+    for match in matches:
+        grouped[recommendation_lane(match, as_of=as_of)].append(match)
+    return {lane: tuple(grouped[lane]) for lane in RECOMMENDATION_LANE_ORDER}
 
 
 def filter_matches(

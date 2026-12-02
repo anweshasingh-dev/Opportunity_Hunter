@@ -2,7 +2,7 @@
 
 Opportunity Hunter is an evidence-backed opportunity discovery and application-planning tool for students, researchers and professionals. It supports internships, jobs, research conferences, learning opportunities, scholarships, hackathons, fellowships, grants and competitions.
 
-> Status: the offline catalog, deterministic eligibility, relevance ranking, bounded live discovery, persistent candidate review and reviewed import are implemented. Application checklists, drafting and external reminders remain future milestones.
+> Status: the offline catalog, deterministic eligibility, relevance ranking, four recommendation lanes, bounded live discovery, persistent candidate review and reviewed import are implemented. Application checklists, drafting and external reminders remain future milestones.
 
 ## Run the current milestone
 
@@ -111,7 +111,7 @@ app_pages/                       Thin Discover, Profile, Saved and Activity scri
 
 Domain logic has no dependency on SQLite, Streamlit or external providers. The application layer uses repository interfaces. The CLI wires those interfaces to concrete storage implementations.
 
-Run uv run ty check to type-check the full repository. The 123 tests cover live search contracts, bounded discovery, candidate persistence, review UI, reviewed imports, source history, replay protection, rollback and all 24 labeled scenarios plus invalid data, every comparison operator, incomplete evidence, soft preferences, deterministic fit components, hard-failure exclusion, deadline boundaries, conference deadline selection, database reloads, version history, duplicate prevention, idempotent agent refresh and transaction rollback when an agent budget stops a run.
+Run uv run ty check to type-check the full repository. The 126 tests cover recommendation lanes, live search contracts, bounded discovery, candidate persistence, review UI, reviewed imports, source history, replay protection, rollback and all 24 labeled scenarios plus invalid data, every comparison operator, incomplete evidence, soft preferences, deterministic fit components, hard-failure exclusion, deadline boundaries, conference deadline selection, database reloads, version history, duplicate prevention, idempotent agent refresh and transaction rollback when an agent budget stops a run.
 
 ## Target MVP outcome
 
@@ -143,7 +143,7 @@ The app uses Streamlit, Pydantic and Python's sqlite3; Live sources additionally
 
 ## Next milestone
 
-Separate eligible/open recommendations from uncertain, closed and ineligible records, then build an application workspace with requirement checklists and verified-fact drafting. Those features are not part of the current live-discovery milestone.
+Build an application workspace with requirement checklists and verified-fact drafting. Those features are not part of the current live-discovery milestone.
 
 The fixture catalog refresh stays separate from real search. There is one discovery coordinator with explicit read-only tools; extraction, profile, eligibility and ranking remain ordinary services. LangChain, LangGraph and ADK are not required.
 
