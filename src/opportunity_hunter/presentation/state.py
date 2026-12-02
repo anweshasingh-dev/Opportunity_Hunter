@@ -16,6 +16,7 @@ def initialize() -> WebStore:
     defaults = {
         "scenario_date": date(2026, 11, 28),
         "selected_opportunity": None,
+        "discover_view": "all",
         "detail_origin": "discover",
         "flash": None,
         "editor_loaded": False,
@@ -24,7 +25,7 @@ def initialize() -> WebStore:
         st.session_state.setdefault(key, value)
     store = current_store()
     settings = store.settings
-    identity = (str(settings.database_path.resolve()), str(settings.fixture_path.resolve()))
+    identity = (str(settings.database_path.resolve()), str(settings.fixture_path.resolve()), store.schema_version)
     if st.session_state.get("initialized_store") != identity:
         store.initialize()
         st.session_state["initialized_store"] = identity
@@ -48,3 +49,20 @@ def flash_message() -> None:
     message = st.session_state.pop("flash", None)
     if message:
         st.success(message, icon=":material/check_circle:")
+
+
+def clear_discover_filters() -> None:
+    """Run before widgets render, or as a widget callback."""
+    st.session_state["discover_query"] = ""
+    st.session_state["discover_categories"] = []
+    st.session_state["discover_eligibility"] = "all"
+    st.session_state["discover_availability"] = "all"
+
+
+def focus_discover(*, view: str, opportunity_id: str | None = None) -> None:
+    """Make an explicit catalog destination independent of old browsing filters."""
+    clear_discover_filters()
+    st.session_state["discover_view"] = view
+    st.session_state["discover_limit"] = "all"
+    st.session_state["selected_opportunity"] = opportunity_id
+    st.session_state["detail_origin"] = "discover"

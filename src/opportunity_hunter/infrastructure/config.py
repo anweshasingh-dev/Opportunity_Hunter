@@ -46,3 +46,27 @@ class LLMSettings(BaseModel):
                 "Could not load model configuration. Check LLM_PROVIDER, LLM_MODEL and "
                 "LLM_MAX_COST_PER_RUN in your local .env file."
             ) from None
+
+class DiscoverySettings(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    api_key: SecretStr = SecretStr("")
+    max_cost_usd: float = Field(default=0.03, gt=0, le=0.12, allow_inf_nan=False)
+
+    @property
+    def key_configured(self) -> bool:
+        key = self.api_key.get_secret_value().strip()
+        return bool(key) and not key.lower().startswith(("paste_", "your_", "replace_"))
+
+    @classmethod
+    def from_environment(
+        cls, env_file: Path | None = Path(".env"), *, environ: Mapping[str, str] | None = None,
+    ) -> "DiscoverySettings":
+        try:
+            local = dotenv_values(env_file, interpolate=False, encoding="utf-8-sig") if env_file else {}
+            values = {**local, **(os.environ if environ is None else environ)}
+            return cls(
+                api_key=SecretStr((values.get("OLOSTEP_API_KEY") or "").strip()),
+                max_cost_usd=float(values.get("DISCOVERY_MAX_COST_USD") or "0.03"),
+            )
+        except (OSError, ValueError, ValidationError):
+            raise ConfigurationError("Check OLOSTEP_API_KEY and DISCOVERY_MAX_COST_USD in .env.") from None

@@ -128,3 +128,78 @@ class AppTests(unittest.TestCase):
             for item in self.app.markdown
         ))
         self.assertTrue(any("Observe" in item.value for item in self.app.markdown))
+
+    def test_imported_and_saved_views_reveal_records_hidden_by_old_filters(self) -> None:
+        from datetime import datetime, timezone
+        from opportunity_hunter.application.ingestion import ImportDecision
+        from opportunity_hunter.domain.models.opportunity import OpportunityType
+        from opportunity_hunter.infrastructure.web_store import WebSettings, WebStore
+        from tests.support_imports import import_preview
+
+        store = WebStore(WebSettings.from_environment())
+        imported = store.import_preview(
+            import_preview(), ImportDecision(confirmed=True, category=OpportunityType.LEARNING),
+            as_of=datetime.now(timezone.utc),
+        ).opportunity
+        self.app.run()
+        self.app.multiselect(key="discover_categories").set_value(["internship"]).run()
+        self.app.selectbox(key="discover_eligibility").select("eligible").run()
+        self.app.text_input(key="discover_query").set_value("no-such-listing").run()
+        self.assertNotIn(f"discover_view_{imported.id}", [b.key for b in self.app.button])
+
+        self.app.segmented_control(key="discover_view").set_value("imported").run()
+        self.assertFalse(self.app.exception)
+        self.assertEqual(self.app.text_input(key="discover_query").value, "")
+        self.assertEqual(self.app.multiselect(key="discover_categories").value, [])
+        self.assertEqual(self.app.selectbox(key="discover_eligibility").value, "all")
+        self.assertIn(f"discover_view_{imported.id}", [b.key for b in self.app.button])
+        self.assertNotIn("discover_view_internship-eligible", [b.key for b in self.app.button])
+        self.app.button(key=f"discover_save_{imported.id}").click().run()
+        self.app.text_input(key="discover_query").set_value("hidden-by-old-search").run()
+        self.app.segmented_control(key="discover_view").set_value("saved").run()
+        self.assertFalse(self.app.exception)
+        self.assertIn(f"discover_view_{imported.id}", [b.key for b in self.app.button])
+        self.app.switch_page("app_pages/saved.py").run()
+        self.assertIn(f"saved_view_{imported.id}", [b.key for b in self.app.button])
+
+        fresh = AppTest.from_file(PROJECT_ROOT / "streamlit_app.py", default_timeout=15).run()
+        fresh.segmented_control(key="discover_view").set_value("imported").run()
+        self.assertIn(f"discover_view_{imported.id}", [b.key for b in fresh.button])
+        fresh.segmented_control(key="discover_view").set_value("saved").run()
+        self.assertIn(f"discover_view_{imported.id}", [b.key for b in fresh.button])
+
+    def test_show_all_reaches_imported_record_beyond_twentyfour(self) -> None:
+        from dataclasses import replace
+        from datetime import datetime, timezone
+        from opportunity_hunter.application.ingestion import ImportDecision
+        from opportunity_hunter.domain.models.extraction import EvidenceValue
+        from opportunity_hunter.domain.models.opportunity import OpportunityType
+        from opportunity_hunter.infrastructure.web_store import WebSettings, WebStore
+        from tests.support_imports import import_preview
+
+        preview = import_preview(requirements=("Applicants must reside in Canada.",))
+        title = "ZZZ imported course"
+        preview = replace(
+            preview,
+            source=preview.source.model_copy(update={"text": preview.source.text + "\n" + title}),
+            extraction=replace(preview.extraction, opportunity=preview.extraction.opportunity.model_copy(update={
+                "title": EvidenceValue(value=title, quote=title),
+            })),
+        )
+        store = WebStore(WebSettings.from_environment())
+        imported = store.import_preview(
+            preview, ImportDecision(confirmed=True, category=OpportunityType.LEARNING),
+            as_of=datetime.now(timezone.utc),
+        ).opportunity
+        self.app.run()
+        self.app.selectbox(key="discover_sort").select("title").run()
+        self.app.selectbox(key="discover_limit").select(24).run()
+        self.assertNotIn(f"discover_view_{imported.id}", [b.key for b in self.app.button])
+        self.assertTrue(any("More matches are saved" in item.value for item in self.app.info))
+        self.app.selectbox(key="discover_limit").select("all").run()
+        self.assertFalse(self.app.exception)
+        self.assertIn(f"discover_view_{imported.id}", [b.key for b in self.app.button])
+        self.assertTrue(any("Showing 25 of 25" in item.value for item in self.app.caption))
+        self.app.text_input(key="discover_query").set_value("no-such-listing").run()
+        self.app.button(key="discover_clear_filters").click().run()
+        self.assertIn(f"discover_view_{imported.id}", [b.key for b in self.app.button])

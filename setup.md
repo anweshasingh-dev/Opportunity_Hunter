@@ -1,6 +1,6 @@
 # Setup
 
-The offline web interface runs locally with synthetic data and requires no API key. Live sources additionally offers Gemini extraction and reviewed import from one approved official page.
+The offline web interface runs locally with synthetic data and requires no API key. Find opportunities adds bounded live discovery and a persistent review queue; Live sources offers manual extraction from approved seed pages.
 
 ## Local prerequisites
 
@@ -54,21 +54,27 @@ uv run ty check
 - Running the command again reloads SQLite data, preserves existing records and bookmarks, and adds evaluations.
 - Choose a license before the repository is published.
 
-## Current model configuration and planned live discovery
+## Model and live discovery configuration
 
 Live sources reads LLM_PROVIDER, LLM_MODEL, LLM_API_KEY and LLM_MAX_COST_PER_RUN from [.env.example](.env.example)'s local .env counterpart. Existing process environment values take precedence. Values are read without interpolation and without updating the process environment.
 
 Keep your existing .env. If none exists, copy .env.example, then paste your Gemini key into LLM_API_KEY. Defaults are Gemini, gemini-3.5-flash-lite and a $0.03 preflight token-cost limit per attempt. No API call happens when the page loads or reruns. Click Fetch and extract to make one bounded request.
 
-The current preview supports Google's Machine Learning Crash Course. Source quotes, retrieval time and estimated token usage/cost are shown. After extraction, Review and import shows supported deterministic rules and deadlines. Select the reviewed category and the relevant deadline, confirm you checked the source, then click Import into Discover. Import persists the listing, raw source, review/model provenance, eligibility check and Activity entry in one transaction. Use Save opportunity in Discover to bookmark it.
+The manual preview supports the seed pages in infrastructure/source_registry.py. Source quotes, retrieval time and estimated token usage/cost are shown. After extraction, Review and import shows supported deterministic rules and deadlines. Select the reviewed category and the relevant deadline, confirm you checked the source, then click Import into Discover. Import persists the listing, raw source, review/model provenance, eligibility check and Activity entry in one transaction. Use Save opportunity in Discover to bookmark it.
 
-Only narrowly supported wording is normalized. Requirements that cannot be converted to rules remain ambiguous; date-only, timezone-ambiguous or conflicting deadline text keeps availability unknown. Missing published requirements still mean unknown eligibility, not open eligibility. No arbitrary web search is performed in the current build.
+Only narrowly supported wording is normalized. Requirements that cannot be converted to rules remain ambiguous; date-only, timezone-ambiguous or conflicting deadline text keeps availability unknown. Missing published requirements still mean unknown eligibility, not open eligibility. Live search is constrained to approved official host/path scopes.
 
-The next milestone adds a replaceable live-search adapter. Its configuration names and setup commands must be added here only when the adapter exists. The intended flow is confirmed profile facts → a small visible query set → bounded search results → candidate official pages → reviewed import. Live discovery and the existing fixture refresh must remain separate operations in the interface and activity history.
+For Olostep web search, add OLOSTEP_API_KEY to your existing .env. DISCOVERY_MAX_COST_USD is optional and defaults to 0.03; it caps conservative preflight model reservations across a discovery run, while LLM_MAX_COST_PER_RUN still applies to each extraction. Search credits are billed separately. No key is required for browsing the offline catalog.
+
+Open Find opportunities, select categories and inspect the planned queries, then click Find opportunities. Approved-source scan uses the same page reader and Gemini extraction without calling Olostep. Pending candidates survive refreshes and restarts. Review the fetched source and explicitly import selected candidates into Discover; importing or dismissing does not make model calls.
+
+The four live categories are internships, jobs, research conferences and learning opportunities. Curated seeds cover CERN programmes, ICML 2027 and Google/Microsoft learning. This is narrow official-source discovery, not comprehensive coverage or a guarantee of a currently open vacancy. Five seeds are configured, and runs fetch at most the selected one to four pages.
+
+Limits: four search calls, four results per query, 90 seconds checked between calls, bounded HTTP timeouts and no automatic retries. The model reservation is an estimate, not a provider billing cap. Activity shows queries, selected URLs, source hashes, fallback decisions, failures and usage. See docs/evaluations/live-discovery.md for verification.
 
 Set the sidebar scenario date to today when reviewing live opportunities; the initial date remains fixed for repeatable synthetic scenarios. Importing the same reviewed preview again is idempotent. A refreshed source can create a new immutable snapshot without duplicating the listing, and an older preview cannot replace a newer source.
 
-The original CLI does not load .env. Olostep or another search provider, n8n, Google OAuth and Crustdata integrations remain pending; their keys are not required for this preview. Secret values are never shown in the interface or errors.
+The original CLI does not load .env. n8n, Google OAuth and Crustdata integrations remain pending; their keys are not required for discovery. Secret values are never shown in the interface or errors.
 
 ## Service-account checklist
 
@@ -81,7 +87,7 @@ The original CLI does not load .env. Olostep or another search provider, n8n, Go
 
 ### Olostep — recommended first live-search candidate
 
-Use for permitted public-page search and extraction if the account-access and result-quality spike succeeds. Save the generated query, official URL, retrieval time, content hash and extracted fields. Cap queries, results, pages, time and credits. Never bypass logins, paywalls, access controls or site terms. Keep the adapter replaceable and preserve fixture fallback.
+The implemented adapter calls POST /v1/searches for candidate links. OfficialPageReader fetches approved pages directly; Gemini extracts the fields. Save the generated query, official URL, retrieval time, content hash and extracted fields. Cap queries, results, pages, time and credits. Never bypass logins, paywalls, access controls or site terms. Keep the adapter replaceable and preserve fixture fallback.
 
 ### n8n — useful after the core flow works
 

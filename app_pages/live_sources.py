@@ -7,7 +7,7 @@ from opportunity_hunter.infrastructure.config import ConfigurationError, LLMSett
 from opportunity_hunter.infrastructure.live import build_live_service
 from opportunity_hunter.infrastructure.public_source import APPROVED_SOURCES
 from opportunity_hunter.presentation.view_models.catalog import CATEGORY_LABELS
-from opportunity_hunter.presentation.components.import_review import render_import_review
+from opportunity_hunter.presentation.components.import_review import render_import_receipt, render_import_review
 from opportunity_hunter.presentation.state import current_store
 
 st.title("Live sources", anchor=False)
@@ -52,6 +52,8 @@ if st.button(
     except ExtractionError as error:
         st.error(str(error))
         st.caption("Your offline catalog and any previous successful preview are unchanged.")
+
+render_import_receipt()
 
 preview = st.session_state.get("live_preview")
 if preview is not None:

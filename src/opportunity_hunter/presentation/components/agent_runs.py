@@ -12,7 +12,7 @@ def _format_data(values: tuple[AgentDatum, ...]) -> str:
 
 
 def render_agent_runs(traces: tuple[AgentTrace, ...]) -> None:
-    st.subheader("Discovery agent runs", anchor=False)
+    st.subheader("Discovery runs", anchor=False)
     if not traces:
         st.info("No discovery refresh has run yet.")
         return
@@ -20,7 +20,7 @@ def render_agent_runs(traces: tuple[AgentTrace, ...]) -> None:
     for trace in traces:
         run = trace.run
         with st.container(border=True):
-            color = "green" if run.status == AgentRunStatus.SUCCEEDED else "red"
+            color = "green" if run.status == AgentRunStatus.SUCCEEDED else "orange" if run.status in {AgentRunStatus.PARTIAL, AgentRunStatus.STOPPED} else "red"
             st.badge(run.status.value.title(), color=color)
             st.markdown(f"**{run.summary}**")
             st.caption(

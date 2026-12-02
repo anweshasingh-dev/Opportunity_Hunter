@@ -22,7 +22,7 @@ The interface should make a complex decision feel calm and inspectable. The user
 
 ## 3. Information architecture
 
-The current build exposes Discover, Live sources, Profile, Saved and Activity. The target MVP adds application follow-through only after live personalized discovery works; it does not add a separate page for every internal component.
+The current build exposes Find opportunities, Discover, Live sources, Profile, Saved and Activity. The target MVP adds application follow-through only after live personalized discovery works; it does not add a separate page for every internal component.
 
 Primary navigation:
 
@@ -332,3 +332,11 @@ Have a fallback recording and fixture mode ready before submission day.
 - The application workspace never implies that an application was submitted.
 - Approval shows exact payload and consequence.
 - The full demo remains understandable with external integrations disabled.
+
+## Implemented discovery interaction - 1 December 2026
+
+Find opportunities lets the user choose four live categories, inspect profile-informed queries and approved domains, select Olostep search or curated-source scan, and set a one-to-four-page limit. Only the Find button starts provider work. Explain separate search credits and model reservations before the action.
+
+Successful candidates appear in a persistent review queue. Selecting a candidate reveals title, description, official link, retrieval time, fetched text and the existing requirement/category/deadline review controls. Pending items are not catalog recommendations. Import requires confirmation; dismiss hides the candidate without importing. Activity retains the run and source decisions. Partial failures leave successful candidates available.
+
+Empty selection disables Find. Missing Gemini configuration disables extraction while the existing queue remains reviewable. Missing Olostep configuration permits approved-source scan. A source outage or unsupported output produces an inspectable failure rather than fabricated content. Programme pages are visibly described as possible overviews, not confirmed vacancies.

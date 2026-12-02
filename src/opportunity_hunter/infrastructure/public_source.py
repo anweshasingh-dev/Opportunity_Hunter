@@ -11,12 +11,11 @@ import httpx
 from opportunity_hunter.application.extraction import ExtractionError
 from opportunity_hunter.domain.models.opportunity import SourceSnapshot
 
-APPROVED_SOURCES = {
-    "google-ml-crash-course": (
-        "Google Machine Learning Crash Course",
-        "https://developers.google.com/machine-learning/crash-course",
-    ),
-}
+from opportunity_hunter.infrastructure.source_registry import (
+    APPROVED_SOURCES, canonical_source_url, source_allowed,
+)
+from urllib.parse import urlsplit
+
 USER_AGENT = "OpportunityHunter/0.1"
 MAX_RESPONSE_BYTES = 1_000_000
 
@@ -91,15 +90,23 @@ class OfficialPageReader:
         source = APPROVED_SOURCES.get(source_id)
         if source is None:
             raise ExtractionError("Choose one of the approved official pages.")
-        _, url = source
-        deadline = monotonic() + 20
+        return self.fetch_url(source[1])
+
+    def fetch_url(self, url: str, *, timeout_seconds: float = 20) -> SourceSnapshot:
+        if not source_allowed(url):
+            raise ExtractionError("The URL is outside the approved official source scopes.")
+        url = canonical_source_url(url)
+        origin = "https://" + (urlsplit(url).hostname or "")
+        if timeout_seconds <= 0:
+            raise ExtractionError("The source fetch time budget is exhausted.")
+        deadline = monotonic() + min(20.0, timeout_seconds)
         try:
             with httpx.Client(
-                timeout=10, follow_redirects=False, trust_env=False,
+                timeout=min(10.0, max(0.1, timeout_seconds)), follow_redirects=False, trust_env=False,
                 headers={"User-Agent": USER_AGENT}, transport=self.transport,
             ) as client:
                 status, _, body = self._read(
-                    client, "https://developers.google.com/robots.txt", deadline=deadline,
+                    client, origin + "/robots.txt", deadline=deadline,
                 )
                 if status == 200:
                     robots = RobotFileParser()

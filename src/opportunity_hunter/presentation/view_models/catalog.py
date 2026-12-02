@@ -53,11 +53,15 @@ def filter_matches(
     matches: tuple[OpportunityMatch, ...], *, query: str = "",
     categories: tuple[str, ...] = (), eligibility: str = "all",
     availability: str = "all", saved_only: bool = False, sort: str = "title",
+    catalog_view: str = "all",
 ) -> tuple[OpportunityMatch, ...]:
     needle = query.strip().casefold()
     results = [
         match for match in matches
         if (not saved_only or match.saved)
+        and (catalog_view != "saved" or match.saved)
+        and (catalog_view != "imported" or match.opportunity.source_review is not None)
+        and (catalog_view != "synthetic" or match.opportunity.is_synthetic)
         and (not categories or match.opportunity.category.value in categories)
         and (eligibility == "all" or match.evaluation.status.value == eligibility)
         and (availability == "all" or match.evaluation.availability.value == availability)

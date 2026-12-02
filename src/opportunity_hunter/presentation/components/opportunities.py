@@ -30,7 +30,9 @@ def bookmark_button(match: OpportunityMatch, store: WebStore, *, prefix: str) ->
         icon=":material/bookmark_remove:" if match.saved else ":material/bookmark_add:",
     ):
         store.set_saved(match.opportunity.id, saved=not match.saved)
-        st.session_state["flash"] = "Removed from saved." if match.saved else "Opportunity saved."
+        st.session_state["flash"] = "Removed from saved." if match.saved else (
+            "Opportunity saved. Find it on Saved or in Discover under Saved opportunities."
+        )
         st.rerun()
 
 

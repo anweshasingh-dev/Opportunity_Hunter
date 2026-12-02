@@ -2,7 +2,7 @@
 
 Opportunity Hunter is an evidence-backed opportunity discovery and application-planning tool for students, researchers and professionals. It supports internships, jobs, research conferences, learning opportunities, scholarships, hackathons, fellowships, grants and competitions.
 
-> Status: the offline catalog, deterministic eligibility, transparent ranking, bounded demo-catalog refresh, Gemini extraction and reviewed single-source import are implemented. Personalized live search, application drafting and external reminders remain future milestones.
+> Status: the offline catalog, deterministic eligibility, relevance ranking, bounded live discovery, persistent candidate review and reviewed import are implemented. Application checklists, drafting and external reminders remain future milestones.
 
 ## Run the current milestone
 
@@ -15,7 +15,8 @@ uv run streamlit run streamlit_app.py
 
 Open the local URL printed by Streamlit, usually http://localhost:8501.
 
-- Discover: search/filter all categories, sort viable matches by fit and inspect the score and criterion evidence.
+- Find opportunities: search approved official sources for internships, jobs, research conferences and learning opportunities, then review candidates before import.
+- Discover: search/filter all nine catalog categories, inspect the relevance score and criterion evidence.
 - Demo catalog refresh: reload and verify trusted fixtures through a bounded observe/plan/act/verify/update loop. This is not live web discovery.
 - Profile: edit the synthetic applicant; Save creates a new profile version.
 - Saved: add/remove bookmarks and revisit their current eligibility.
@@ -24,6 +25,26 @@ Open the local URL printed by Streamlit, usually http://localhost:8501.
 The web app uses data/web_demo.db, separate from the CLI demonstration. Profile edits and bookmarks survive a browser refresh and server restart. Browsing previews eligibility without adding history; Record eligibility checks stores a full run.
 
 Unsaved profile drafts stay in the current browser session after field changes and page navigation. Save profile is the only action that persists them to SQLite. The sidebar scenario date controls eligibility and deadlines; activity timestamps record actual action times.
+
+## Find opportunities across approved sources
+
+Keep your existing .env. Configure LLM_API_KEY for Gemini and OLOSTEP_API_KEY for Olostep; never paste keys into chat or commit them.
+
+1. Restart Streamlit after backend updates, then open Find opportunities.
+2. Choose internships, jobs, research conferences or learning opportunities. Inspect Queries and approved sources.
+3. Choose Olostep web search, or Approved-source scan to check seed pages without a search key.
+4. Click Find opportunities. Review the queued source text, category, requirements and deadlines.
+5. Set the sidebar scenario date to today, confirm your review and click Import into Discover. Bookmark separately if useful.
+
+The query planner uses selected categories and up to two verified skills/interests. Only these short query terms go to Olostep; Gemini receives public page text without the applicant profile. Search results cannot expand the approved HTTPS host/path policy. Five seed pages currently cover Google and Microsoft learning, CERN internship/graduate programmes and ICML 2027. Programme overviews are not proof of an active vacancy.
+
+Runs allow at most four search requests, four results per query and the selected one to four pages. The default page limit is three. A 90-second between-call budget and per-request timeouts constrain the run; this is not a process watchdog. DISCOVERY_MAX_COST_USD defaults to $0.03 in conservative preflight model reservations, subject also to the per-call LLM limit. Search credits, taxes and provider billing adjustments are separate. There are no automatic retries or background searches.
+
+In Discover, use the Imported opportunities or Saved opportunities catalog view to find these records without the demo listings. Changing views clears old search/category/status filters. Choose Show up to > All to see every match, including records beyond the first 24. After import, Open imported opportunity and View imported opportunities remain available for the current session, even when the pending queue is empty.
+
+Pending candidates and concise run traces persist in SQLite. The same URL and text hash is not extracted or queued again, including after import or dismissal. Changed text may create another review candidate; fuzzy cross-source deduplication is not implemented. A search failure or no approved results uses curated seeds, visibly recorded in Activity. Valid partial results survive other source failures. Reviewing, importing, dismissing and navigation make no provider calls.
+
+See [live-discovery verification](docs/evaluations/live-discovery.md) for the real-provider checks and limits.
 
 ## Extract, review and import a live source
 
@@ -37,7 +58,7 @@ The offline app still runs without keys. To test Gemini:
 6. Check the review confirmation and click Import into Discover, then Open Discover to inspect the listing.
 7. Use Save opportunity to bookmark it. The listing, source evidence and bookmark survive app restarts; Activity records the import.
 
-Only an explicit click makes a network/model call. The current approved source is Google's Machine Learning Crash Course. No profile data is sent. The preview stays in the browser session until explicitly imported. Import saves the reviewed listing, source snapshot, model provenance and an eligibility evaluation to SQLite, then records an Activity event. Category starts as a model suggestion and is confirmed in review. Quotes are checked for literal support, which does not establish meaning or completeness. Requirements on linked pages are not fetched. Only narrowly supported requirement and date wording is normalized by Python; unmatched requirements remain ambiguous, and incomplete/conflicting deadlines keep availability unknown. Conference paper and registration dates remain separate, with an explicit participation-path choice when multiple deadlines are recognized.
+Only an explicit click makes a network/model call. The source selector includes the curated Google, Microsoft, CERN and ICML seed pages. No profile data is sent. The preview stays in the browser session until explicitly imported. Import saves the reviewed listing, source snapshot, model provenance and an eligibility evaluation to SQLite, then records an Activity event. Category starts as a model suggestion and is confirmed in review. Quotes are checked for literal support, which does not establish meaning or completeness. Requirements on linked pages are not fetched. Only narrowly supported requirement and date wording is normalized by Python; unmatched requirements remain ambiguous, and incomplete/conflicting deadlines keep availability unknown. Conference paper and registration dates remain separate, with an explicit participation-path choice when multiple deadlines are recognized.
 
 Repeated import of the same reviewed preview creates no duplicate listing, snapshot, evaluation or Activity event. New source snapshots retain history, and an older preview cannot replace a newer saved source.
 
@@ -90,13 +111,13 @@ app_pages/                       Thin Discover, Profile, Saved and Activity scri
 
 Domain logic has no dependency on SQLite, Streamlit or external providers. The application layer uses repository interfaces. The CLI wires those interfaces to concrete storage implementations.
 
-Run uv run ty check to type-check the full repository. The 98 tests cover reviewed imports, source history, replay protection, rollback and all 24 labeled scenarios plus invalid data, every comparison operator, incomplete evidence, soft preferences, deterministic fit components, hard-failure exclusion, deadline boundaries, conference deadline selection, database reloads, version history, duplicate prevention, idempotent agent refresh and transaction rollback when an agent budget stops a run.
+Run uv run ty check to type-check the full repository. The 123 tests cover live search contracts, bounded discovery, candidate persistence, review UI, reviewed imports, source history, replay protection, rollback and all 24 labeled scenarios plus invalid data, every comparison operator, incomplete evidence, soft preferences, deterministic fit components, hard-failure exclusion, deadline boundaries, conference deadline selection, database reloads, version history, duplicate prevention, idempotent agent refresh and transaction rollback when an agent budget stops a run.
 
 ## Target MVP outcome
 
-The implemented milestone lets a student edit a synthetic demo profile, browse a curated catalog, understand eligibility and relevance, inspect evidence, import one reviewed source and save opportunities.
+The implemented milestone lets a student edit a synthetic demo profile, browse a curated catalog, understand eligibility and relevance, inspect evidence, search approved sources, review/import candidates and save opportunities.
 
-The target hackathon MVP additionally lets the student run a bounded personalized live search, review discovered official sources, prepare an evidence-backed application checklist and draft, and approve reminder proposals without the system submitting anything on their behalf. These target capabilities must not be presented as implemented until their end-to-end flows and failure paths pass.
+The target hackathon MVP additionally lets the student prepare an evidence-backed application checklist and draft, and approve reminder proposals without the system submitting anything on their behalf. These target capabilities must not be presented as implemented until their end-to-end flows and failure paths pass.
 
 ## Planning documents
 
@@ -115,22 +136,16 @@ The target hackathon MVP additionally lets the student run a bounded personalize
 - Pydantic 2 schemas for validated structured data
 - A provider-neutral LLM adapter for extraction and drafting
 - Deterministic Python rules for eligibility and ranking
-- One replaceable live-search adapter for permitted public-web discovery and extraction, with Olostep as the first candidate
+- One replaceable live-search adapter for permitted public-web discovery and extraction, using Olostep
 - Optional n8n workflows for scheduled refreshes and reminders
 
-The app uses Streamlit, Pydantic and Python's sqlite3; Live sources additionally uses google-genai, python-dotenv and httpx. uv.lock records exact versions. The interface uses Streamlit's native navigation, responsive containers and project theme; provider adapters remain a later milestone.
+The app uses Streamlit, Pydantic and Python's sqlite3; Live sources additionally uses google-genai, python-dotenv and httpx. uv.lock records exact versions. The interface uses Streamlit's native navigation, responsive containers and project theme; search and model adapters are implemented; external reminder integrations remain future work.
 
 ## Next milestone
 
-Build one verified, profile-informed live-discovery vertical slice behind the existing source boundary:
+Separate eligible/open recommendations from uncertain, closed and ineligible records, then build an application workspace with requirement checklists and verified-fact drafting. Those features are not part of the current live-discovery milestone.
 
-1. generate a small, inspectable set of queries from confirmed profile goals and facts;
-2. search one provider for candidate official pages;
-3. extract a bounded number of candidates with source evidence;
-4. review and import selected records;
-5. run deterministic eligibility and relevance ranking.
-
-The current catalog-refresh controller remains fixture-only, makes no model or network calls, and performs no external actions. The MVP does not require separate Profile, Verification, Matching, Application or Monitoring agents; those responsibilities stay in ordinary services or scheduled workflows.
+The fixture catalog refresh stays separate from real search. There is one discovery coordinator with explicit read-only tools; extraction, profile, eligibility and ranking remain ordinary services. LangChain, LangGraph and ADK are not required.
 
 ## Trust promise
 

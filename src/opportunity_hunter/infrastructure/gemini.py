@@ -40,7 +40,7 @@ class GeminiOpportunityExtractor:
                 "gemini-3.5-flash-lite or explicitly configure and test another model first."
             )
 
-    def extract(self, source: SourceSnapshot) -> ModelExtraction:
+    def estimate_max_cost(self, source: SourceSnapshot) -> float:
         if len(source.text.encode("utf-8")) > self.settings.max_input_bytes:
             raise ExtractionError(
                 "The page exceeds this preview's input limit. It was not truncated or sent to Gemini."
@@ -53,13 +53,25 @@ class GeminiOpportunityExtractor:
         cost_bound = (
             input_bound * input_rate + self.settings.max_output_tokens * output_rate
         ) / 1_000_000
+        return cost_bound
+
+    def extract(
+        self, source: SourceSnapshot, *, timeout_seconds: float | None = None,
+    ) -> ModelExtraction:
+        cost_bound = self.estimate_max_cost(source)
         if cost_bound > self.settings.max_cost_per_run:
             raise ExtractionError("The request exceeds LLM_MAX_COST_PER_RUN. No model call was made.")
+        if timeout_seconds is not None and timeout_seconds <= 0:
+            raise ExtractionError("The model call time budget is exhausted.")
+        schema = ExtractedOpportunity.model_json_schema()
+        prompt = json.dumps({"source_url": source.url, "page_text": source.text}, ensure_ascii=False)
+        input_rate, output_rate = MODEL_RATES[self.settings.model]
+        timeout = min(self.settings.timeout_seconds, timeout_seconds) if timeout_seconds is not None else self.settings.timeout_seconds
         try:
             with genai.Client(
                 api_key=self.settings.api_key.get_secret_value(),
                 http_options=types.HttpOptions(
-                    timeout=self.settings.timeout_seconds * 1000,
+                    timeout=max(1, int(timeout * 1000)),
                     retry_options=types.HttpRetryOptions(attempts=1),
                     client_args={"trust_env": False},
                 ),

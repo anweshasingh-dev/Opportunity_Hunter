@@ -29,11 +29,11 @@
 - [x] Add a Gemini-backed, evidence-checked preview for one approved official page.
 - [x] Add reviewed catalog import, source/rule provenance, deterministic normalization and restart persistence.
 - [x] Resolve repository-wide type-check findings; full ty check passes.
-- [ ] Implement one profile-informed, verified live-discovery path through a replaceable search adapter.
+- [x] Implement one profile-informed, verified live-discovery path through a replaceable search adapter.
 - [ ] Separate eligible/open recommendations from needs-review, ineligible and closed/stale records.
 - [ ] Add application checklists, drafting and reminders.
 
-Current date: **30 November 2026**
+Current date: **1 December 2026**
 
 Submission deadline: **6 December 2026, 11:59 pm IST**  
 Practical strategy: protect the final day for video, README and submission.
@@ -50,7 +50,7 @@ Practical strategy: protect the final day for video, README and submission.
 - [x] **P0** Use students, researchers and professionals as the product audience; start with a synthetic Indian undergraduate demo.
 - [x] **P0** Confirm expanded opportunity categories with the user.
 - [x] **P0** Select Gemini for the extraction preview with a default $0.03 estimated token-cost limit per request.
-- [ ] **P0** Select the first live-search provider; default to Olostep if its account access and result quality pass a small spike.
+- [x] **P0** Select the first live-search provider; default to Olostep if its account access and result quality pass a small spike.
 - [ ] **P0** Choose an open-source license.
 - [ ] **P0** Decide local-only versus optional deployment.
 - [ ] **P1** Decide whether to pursue the Olostep sponsor prize.
@@ -104,12 +104,12 @@ Recommended defaults: use a local demo, fixture fallback, one model provider, on
 - [x] **P0** Build opportunity detail with criterion evidence, source records and separate deadlines.
 - [x] **P0** Add eligible, ineligible, unknown and ambiguous evaluation cases.
 - [x] **P1** Add rule-set versioning.
-- [ ] **P0** Generate a small, inspectable query set from confirmed profile goals and facts.
-- [ ] **P0** Add one search adapter with page, time, cost and result limits.
-- [ ] **P0** Prefer candidate official pages and preserve query, result and source provenance.
-- [ ] **P0** Extract a bounded number of candidates and route them through review before import.
-- [ ] **P0** Deduplicate reviewed candidates against current canonical URLs.
-- [ ] **P0** Demonstrate the flow for internships, hackathons and competitions before expanding categories.
+- [x] **P0** Generate a small, inspectable query set from confirmed profile goals and facts.
+- [x] **P0** Add one search adapter with page, time, cost and result limits.
+- [x] **P0** Prefer candidate official pages and preserve query, result and source provenance.
+- [x] **P0** Extract a bounded number of candidates and route them through review before import.
+- [x] **P0** Deduplicate reviewed candidates against current canonical URLs.
+- [x] **P0** Implement live selection for internships, jobs, research conferences and learning; verify the real-provider learning flow. Hackathon/competition live coverage remains deferred.
 
 **Gate:** One confirmed profile can produce source-linked candidates, a reviewed import and an evidence-backed recommendation without pretending the fixture refresh searched the web.
 
@@ -129,7 +129,7 @@ Recommended defaults: use a local demo, fixture fallback, one model provider, on
 
 - [x] **P0** Implement bounded observe/plan/act/verify/update loop.
 - [x] **P0** Implement typed tools and risk classes.
-- [ ] **P0** Apply the bounded controller to real search/extraction tools and persist query/result summaries.
+- [x] **P0** Apply the bounded controller to real search/extraction tools and persist query/result summaries.
 - [ ] **P0** Implement approval queue and payload hashing.
 - [ ] **P0** Implement idempotent reminder proposal.
 - [ ] **P0** Implement changed-deadline fixture and re-evaluation.
@@ -140,7 +140,7 @@ Recommended defaults: use a local demo, fixture fallback, one model provider, on
 
 ### Day 6 — 4 Dec: reminders and optional integrations
 
-- [ ] **P0** Add source outage and invalid-output fallback for the selected live-search adapter.
+- [x] **P0** Add source outage and invalid-output fallback for the selected live-search adapter.
 - [ ] **P0** Prepare a reminder proposal from an application checklist and deadline.
 - [ ] **P1** If core is stable, add n8n signed webhook for a reminder workflow.
 - [ ] **P2** Add Google draft/calendar integration only if approval and idempotency tests already pass.
@@ -196,7 +196,7 @@ Recommended defaults: use a local demo, fixture fallback, one model provider, on
 - [x] Canonical-URL identity and reviewed-import replay protection; fuzzy cross-source deduplication remains future work.
 - [ ] Quarantine for invalid records
 - [ ] Profile-informed query planner with visible query strategies
-- [ ] Replaceable live-search adapter, with Olostep as the first candidate
+- [x] Replaceable live-search adapter, with Olostep as the first candidate
 - [ ] Bounded candidate selection and batch review/import
 - [ ] Recommendation lanes for eligible/open, needs-review, ineligible and closed/stale records
 
@@ -275,8 +275,8 @@ Never cut:
 ## 8. Demo acceptance checklist
 
 - [ ] Synthetic profile is visibly labeled.
-- [ ] The user can inspect the personalized search strategies used for one live discovery run.
-- [ ] Fixture refresh and live discovery are named and presented as different operations.
+- [x] The user can inspect the personalized search strategies used for one live discovery run.
+- [x] Fixture refresh and live discovery are named and presented as different operations.
 - [ ] Top match shows official source, retrieval time and criterion evidence.
 - [ ] At least one ineligible and one ambiguous case are shown.
 - [ ] Draft cites verified profile facts.
@@ -316,3 +316,11 @@ Only after the hackathon:
 - production monitoring, backups and data export;
 - mobile client;
 - outcome learning based on user-confirmed application results.
+
+## Live discovery delivery evidence - 1 December 2026
+
+Delivered the Olostep adapter, approved-source fallback, verified-keyword query planning, five official seed pages, persistent review queue, additive migration 004, unchanged-source suppression, reviewed import reuse and Activity traces. Small real API calls confirmed Olostep access; account credit balance/redemption status was not independently checked.
+
+120 automated tests and the full type check pass. Real-runtime learning search, repeat-run model skipping, explicit import and a two-source fallback scan passed using an isolated database. See docs/evaluations/live-discovery.md. Internship/job/conference controls and routing are implemented; those categories have not yet received the same real-provider extraction check.
+
+Next: separate recommendation states, then build the application workspace and verified-fact drafting. No applications, reminders or external messages were sent.

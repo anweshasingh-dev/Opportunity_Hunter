@@ -3,7 +3,7 @@
 import streamlit as st
 
 from opportunity_hunter.presentation.components.opportunities import render_cards, render_detail
-from opportunity_hunter.presentation.state import current_store, scenario_time
+from opportunity_hunter.presentation.state import clear_discover_filters, current_store, scenario_time
 from opportunity_hunter.presentation.view_models.catalog import (
     AVAILABILITY_LABELS, CATEGORY_LABELS, ELIGIBILITY_LABELS, filter_matches,
 )
@@ -32,6 +32,19 @@ else:
         f"{synthetic_count} synthetic listings and {len(workspace.matches) - synthetic_count} "
         "source-linked listings. Results reflect your profile and the scenario date."
     )
+
+    catalog_view = st.segmented_control(
+        "Catalog view", ["all", "imported", "saved", "synthetic"], required=True,
+        format_func=lambda value: {
+            "all": "All opportunities", "imported": "Imported opportunities",
+            "saved": "Saved opportunities", "synthetic": "Demo opportunities",
+        }[value],
+        key="discover_view", persist_state="session", on_change=clear_discover_filters,
+        help="Changing views clears search, category and status filters. Saving bookmarks a catalog listing.",
+    )
+    st.caption("Imports stay in the catalog. Bookmarks are also available on the Saved page.")
+    st.button("Clear filters", key="discover_clear_filters", on_click=clear_discover_filters,
+              icon=":material/filter_alt_off:")
 
     query = st.text_input(
         "Search opportunities", key="discover_query", type="search",
@@ -66,7 +79,10 @@ else:
             }[value],
             key="discover_sort", width=220, persist_state="session",
         )
-        limit = st.selectbox("Show up to", [6, 12, 24], key="discover_limit", width=130, persist_state="session")
+        limit = st.selectbox(
+            "Show up to", [6, 12, 24, "all"], key="discover_limit", width=150,
+            format_func=lambda value: "All" if value == "all" else str(value), persist_state="session",
+        )
         if st.button("Run discovery agent", icon=":material/sync:", key="run_discovery_agent"):
             with st.spinner("Checking trusted fixtures and verifying the catalog..."):
                 trace = store.refresh_catalog(as_of=scenario_time())
@@ -81,10 +97,13 @@ else:
             st.rerun()
     results = filter_matches(
         workspace.matches, query=query, categories=tuple(categories), eligibility=eligibility,
-        availability=availability, sort=sort,
+        availability=availability, sort=sort, catalog_view=catalog_view or "all",
     )
-    st.caption(f"Showing {min(limit, len(results))} of {len(results)} matching opportunities")
+    visible_count = len(results) if limit == "all" else min(int(limit), len(results))
+    st.caption(f"Showing {visible_count} of {len(results)} matching opportunities")
+    if visible_count < len(results):
+        st.info('More matches are saved in the catalog. Choose "All" under "Show up to" to see them.')
     if results:
-        render_cards(results[:limit], store, origin="discover")
+        render_cards(results[:visible_count], store, origin="discover")
     else:
         st.info("No opportunities match these filters. Clear a filter or try a broader search.")

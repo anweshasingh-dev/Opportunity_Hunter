@@ -120,7 +120,7 @@ fixtures/
   opportunities/
 ~~~
 
-The core and web interface now implement these boundaries, including a bounded catalog-refresh controller over trusted fixtures. This existing controller is not yet a live AI discovery agent: it has no model, search or network tool. Profile-informed live discovery, drafting and external actions remain future milestones.
+The core and web interface now implement these boundaries, including a bounded catalog-refresh controller over trusted fixtures. This fixture controller has no model, search or network tool. A separate live discovery coordinator now wires typed search, official-page reading and Gemini extraction services; drafting and external actions remain future milestones.
 
 ### Dependency direction
 
@@ -164,7 +164,7 @@ Rules:
 
 ### 6.2 Eligibility and ranking
 
-The current implementation supplies eligibility, criterion explanations, separate availability states and deterministic transparent ranking. Live-source enrichment remains a later milestone.
+The current implementation supplies eligibility, criterion explanations, separate availability states and deterministic transparent ranking. Bounded official-source discovery and reviewed import are implemented; broad enrichment remains future work.
 
 1. Load the user profile and latest valid opportunity snapshot.
 2. Convert each eligibility criterion into a structured predicate when possible.
@@ -536,3 +536,25 @@ ReviewedImportService validates source evidence again, enforces the approved sou
 WebStore.import_preview owns a BEGIN IMMEDIATE SQLite transaction containing the listing, immutable source snapshot, eligibility evaluation and import Activity event. A failure rolls back all of them. Existing JSON payload storage carries optional SourceReview provenance and unresolved wording, so prior records remain readable without new tables or a SQL schema change. Bookmarks remain a separate explicit local action.
 
 Eligibility rule version is now 1.1.0. All original fixture scenarios still pass. Both the full test suite and full-repository ty check pass; the earlier type-narrowing findings are resolved. Broad discovery, fuzzy cross-source deduplication and general natural-language normalization remain future milestones.
+
+## Bounded live discovery milestone - 1 December 2026
+
+One LiveDiscoveryCoordinator in application/live_discovery.py chooses search or seed fallback, prioritizes unseen URLs and stages verified candidates. Query planning is deterministic: selected categories plus up to two verified, nonfuture profile skills/interests. This is a controlled workflow with runtime fallback selection, not an LLM planner or a team of autonomous agents.
+
+- domain/models/discovery.py defines requests, limits, search results and candidates.
+- application/discovery_plan.py constructs inspectable queries; discovery_trace.py enforces tool, step, time and conservative model-reservation budgets.
+- infrastructure/olostep.py implements a replaceable SearchTool protocol using POST /v1/searches. It bounds response bytes/results/timeouts, disables redirects/retries and sanitizes errors.
+- infrastructure/source_registry.py owns five seeds and exact HTTPS hostname/path scopes. Search results are canonicalized and filtered before fetching. Credentials, unsupported queries, path escapes and redirects are rejected.
+- OfficialPageReader checks robots and fetches public HTML directly. Gemini receives only bounded public source text and schema instructions, without profile data or tools. Literal evidence validation runs again before queueing.
+- infrastructure/persistence/discovery_repository.py persists pending/imported/dismissed candidates. Migration 004 adds the queue and an index, without resetting existing data.
+- presentation/components/live_discovery.py owns native widgets; app_pages/find_opportunities.py stays thin. Network work requires the explicit Find button.
+
+WebStore reads a profile version and known URL/hash pairs, closes the database transaction, performs network work, then atomically saves the completed trace, candidate batch and Activity event. No write lock is held during provider calls. Review/import uses the existing service; marking a candidate imported shares the catalog-import transaction. Import failure preserves both previous catalog state and the pending candidate.
+
+The same URL and content hash is not regenerated/requeued, including imported or dismissed items. A changed hash creates a distinct review candidate; old versions are retained. Canonical catalog URL IDs prevent duplicate listings on reviewed import. Fuzzy cross-source deduplication, automatic supersession and scheduling remain unimplemented.
+
+Current limits are four supported live categories, up to four search calls and results per query, one to four fetched pages, 32 trace steps, and 90 seconds checked between bounded calls. Each model attempt reserves its full configured preflight upper estimate before generation. Failed calls retain the reservation; actual token-cost estimates are tracked separately. Search credits are separate. This constrains work without guaranteeing a strict end-to-end wall-clock or provider billing cap.
+
+Search failures or zero approved links select curated seed pages. Other source failures preserve successful candidates and yield a partial/failed run; budget exhaustion yields stopped. None of these outcomes import catalog records automatically. Missing or unsupported requirements/deadlines retain the existing conservative unknown/ambiguous behavior.
+
+Real-provider checks, replay behavior and automated coverage are recorded in docs/evaluations/live-discovery.md. No LangChain, LangGraph, ADK, scheduler or additional model dependency was added.

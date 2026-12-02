@@ -10,7 +10,7 @@ from opportunity_hunter.domain.models.extraction import LivePreview
 from opportunity_hunter.domain.models.opportunity import OpportunityType
 from opportunity_hunter.domain.services.normalization import normalize_extraction
 from opportunity_hunter.infrastructure.web_store import WebStore
-from opportunity_hunter.presentation.state import scenario_time
+from opportunity_hunter.presentation.state import focus_discover, scenario_time
 from opportunity_hunter.presentation.view_models.catalog import CATEGORY_LABELS, format_datetime, format_value
 
 
@@ -20,6 +20,26 @@ def review_key(preview: LivePreview) -> str:
         (preview.source.id + preview.source.content_hash +
          preview.extraction.opportunity.model_dump_json()).encode("utf-8")
     ).hexdigest()[:16]
+
+
+def render_import_receipt() -> None:
+    """Keep the catalog destination available after the pending queue changes."""
+    receipt = st.session_state.get("last_catalog_import")
+    if receipt is None:
+        return
+    if receipt["changed"]:
+        st.success(f'Imported into Discover: {receipt["title"]}. Its source evidence and eligibility check are saved.')
+    else:
+        st.info(f'This reviewed preview is already imported: {receipt["title"]}. No duplicate was created.')
+    with st.container(horizontal=True):
+        if st.button("Open imported opportunity", key="open_imported_opportunity",
+                     type="primary", icon=":material/open_in_new:"):
+            focus_discover(view="imported", opportunity_id=receipt["id"])
+            st.switch_page("app_pages/discover.py")
+        if st.button("View imported opportunities", key="view_imported_opportunities",
+                     icon=":material/library_books:"):
+            focus_discover(view="imported")
+            st.switch_page("app_pages/discover.py")
 
 
 def render_import_review(preview: LivePreview, store: WebStore) -> None:
@@ -93,13 +113,11 @@ def render_import_review(preview: LivePreview, store: WebStore) -> None:
                     confirmed=confirmed, category=OpportunityType(category), primary_deadline_id=primary,
                 ), as_of=scenario_time(),
             )
-            if result.changed:
-                st.success("Imported into Discover. Its source evidence and eligibility check are saved.")
-            else:
-                st.info("This reviewed preview is already imported. No duplicate was created.")
-            st.session_state["selected_opportunity"] = result.opportunity.id
-            st.session_state["detail_origin"] = "discover"
-            st.page_link("app_pages/discover.py", label="Open Discover", icon=":material/explore:")
+            st.session_state["last_catalog_import"] = {
+                "id": result.opportunity.id, "title": result.opportunity.title, "changed": result.changed,
+            }
+            focus_discover(view="imported", opportunity_id=result.opportunity.id)
+            st.rerun()
         except ImportReviewError as error:
             st.error(str(error))
         except sqlite3.Error:

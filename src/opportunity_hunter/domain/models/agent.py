@@ -22,6 +22,8 @@ class AgentPhase(StrEnum):
 class AgentRunStatus(StrEnum):
     SUCCEEDED = "succeeded"
     FAILED = "failed"
+    PARTIAL = "partial"
+    STOPPED = "stopped"
 
 
 class AgentStepStatus(StrEnum):

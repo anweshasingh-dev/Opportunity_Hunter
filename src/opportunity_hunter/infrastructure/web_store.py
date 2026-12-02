@@ -2,6 +2,7 @@
 
 import os
 from dataclasses import dataclass
+from typing import ClassVar
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -18,7 +19,10 @@ from opportunity_hunter.application.ingestion import (
     ImportDecision, ImportResult, ImportReviewError, ReviewedImportService,
 )
 from opportunity_hunter.domain.models.extraction import LivePreview
-from opportunity_hunter.infrastructure.public_source import APPROVED_SOURCES
+from opportunity_hunter.infrastructure.source_registry import source_allowed
+from opportunity_hunter.application.live_discovery import LiveDiscoveryCoordinator, LiveDiscoveryResult
+from opportunity_hunter.domain.models.discovery import DiscoveryCandidate, DiscoveryRequest
+from opportunity_hunter.infrastructure.persistence.discovery_repository import SQLiteDiscoveryRepository
 from opportunity_hunter.infrastructure.persistence.errors import DuplicateOpportunityError, SnapshotConflictError
 from opportunity_hunter.domain.models.activity import ActivityEvent, ActivityKind
 from opportunity_hunter.domain.models.profile import FactValue, ProfileField, UserProfile
@@ -59,6 +63,8 @@ class Workspace:
 
 
 class WebStore:
+    schema_version: ClassVar[int] = 4
+
     def __init__(self, settings: WebSettings) -> None:
         self.settings = settings
         self.database = Database(settings.database_path)
@@ -129,13 +135,17 @@ class WebStore:
         try:
             with self.database.transaction() as connection:
                 connection.execute("BEGIN IMMEDIATE")
-                return ReviewedImportService(
+                result = ReviewedImportService(
                     SQLiteOpportunityRepository(connection), SQLiteProfileRepository(connection),
                     SQLiteEvaluationRepository(connection), SQLiteActivityRepository(connection),
-                    approved_urls=frozenset(url for _, url in APPROVED_SOURCES.values()),
+                    approved_urls=frozenset({preview.source.url}) if source_allowed(preview.source.url) else frozenset(),
                 ).import_preview(
                     DEMO_PROFILE_ID, preview, decision, as_of=as_of, now=datetime.now(timezone.utc),
                 )
+                SQLiteDiscoveryRepository(connection).mark_imported(
+                    preview.source.url, preview.source.content_hash,
+                )
+                return result
         except (DuplicateOpportunityError, SnapshotConflictError):
             raise ImportReviewError(
                 "The catalog already contains a conflicting source record. Fetch a new preview."
@@ -163,3 +173,35 @@ class WebStore:
                 goals=goals, values=values, confirm_changed_facts=confirm_changed_facts,
                 as_of=as_of,
             )
+
+    def run_live_discovery(
+        self, request: DiscoveryRequest, coordinator: LiveDiscoveryCoordinator,
+    ) -> LiveDiscoveryResult:
+        # No database transaction is held while any network/model call runs.
+        with self.database.transaction() as connection:
+            profile = SQLiteProfileRepository(connection).get(DEMO_PROFILE_ID)
+            if profile is None:
+                raise ValueError("The local profile is unavailable.")
+            known = SQLiteDiscoveryRepository(connection).known()
+            for item in SQLiteOpportunityRepository(connection).list():
+                known.setdefault(item.source.url, set()).add(item.source.content_hash)
+        result = coordinator.run(profile, request, known=known, as_of=datetime.now(timezone.utc))
+        with self.database.transaction() as connection:
+            persist_trace(SQLiteAgentRunRepository(connection), result.trace)
+            queue = SQLiteDiscoveryRepository(connection)
+            for candidate in result.candidates:
+                queue.save(candidate)
+            SQLiteActivityRepository(connection).save(ActivityEvent(
+                id=result.trace.run.id, profile_id=DEMO_PROFILE_ID, kind=ActivityKind.AGENT_RUN,
+                title="Live discovery finished", description=result.trace.run.summary,
+                occurred_at=result.trace.run.finished_at,
+            ))
+        return result
+
+    def discovery_candidates(self) -> tuple[DiscoveryCandidate, ...]:
+        with self.database.transaction() as connection:
+            return SQLiteDiscoveryRepository(connection).list()
+
+    def dismiss_discovery_candidate(self, candidate_id: str) -> None:
+        with self.database.transaction() as connection:
+            SQLiteDiscoveryRepository(connection).dismiss(candidate_id)
