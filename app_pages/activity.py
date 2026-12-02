@@ -15,7 +15,7 @@ st.subheader("Local activity", anchor=False)
 if not workspace.activity:
     st.info("No activity yet. Edit your profile, save or start an opportunity, or record eligibility checks.")
 for event in workspace.activity:
-    with st.container(border=True):
+    with st.container(border=True, key=f"activity_card_{event.id}"):
         st.markdown(f"**{event.title}**")
         st.caption(format_datetime(event.occurred_at))
         st.text(event.description)

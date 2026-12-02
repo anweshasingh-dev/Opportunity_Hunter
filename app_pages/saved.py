@@ -3,6 +3,7 @@
 import streamlit as st
 
 from opportunity_hunter.presentation.components.opportunities import render_cards, render_detail
+from opportunity_hunter.presentation.retro import asset
 from opportunity_hunter.presentation.state import current_store, scenario_time
 from opportunity_hunter.presentation.view_models.catalog import filter_matches
 
@@ -22,7 +23,12 @@ else:
         st.caption(f"{len(saved)} saved opportunities")
         render_cards(saved, store, origin="saved")
     else:
-        st.info("Your shortlist is empty. Save an opportunity from Discover to keep it here.")
-        if st.button("Explore opportunities", type="primary", icon=":material/explore:", key="saved_browse"):
+        with st.container(key="retro_hero"):
+            left, right = st.columns([3, 2], vertical_alignment="center")
+            with left:
+                st.info("Your shortlist is empty. Save an opportunity from Discover to keep it here.")
+            with right:
+                st.image(str(asset("illustrations/sitting-reading.svg")), alt="Open Doodles illustration of someone reading")
+        if st.button("Explore opportunities", type="primary", key="saved_browse"):
             st.session_state["selected_opportunity"] = None
             st.switch_page("app_pages/discover.py")

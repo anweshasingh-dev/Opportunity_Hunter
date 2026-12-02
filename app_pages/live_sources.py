@@ -33,7 +33,7 @@ selected = st.selectbox(
     format_func=lambda key: APPROVED_SOURCES[key][0], key="live_source_id",
     persist_state="session",
 )
-st.link_button("Open official page", APPROVED_SOURCES[selected][1], icon=":material/open_in_new:")
+st.link_button("Open official page", APPROVED_SOURCES[selected][1])
 st.caption(
     f"Each click fetches one approved page and makes at most one Gemini request. "
     f"The configured model cost ceiling is ${settings.max_cost_per_run:.2f} per request. "
@@ -41,8 +41,7 @@ st.caption(
 )
 
 if st.button(
-    "Fetch and extract", key="live_extract", type="primary",
-    icon=":material/travel_explore:", disabled=not settings.key_configured,
+    "Fetch and extract", key="live_extract", type="primary", disabled=not settings.key_configured,
 ):
     try:
         with st.spinner("Fetching the official page, extracting details and checking quotes..."):

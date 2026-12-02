@@ -5,6 +5,7 @@ from typing import Literal
 
 from opportunity_hunter.domain.models.application import ChecklistItemState
 from opportunity_hunter.domain.models.profile import ProfileField, VerificationState
+from opportunity_hunter.presentation.animation import render_open_mail_animation
 from opportunity_hunter.presentation.state import current_store, scenario_time
 from opportunity_hunter.presentation.view_models.catalog import format_datetime
 
@@ -31,9 +32,13 @@ st.title("Move from saved to submitted", anchor=False)
 st.caption("Turn source requirements, deadlines and unresolved evidence into a concrete checklist.")
 
 if not applications:
-    st.info("No applications have been started. Begin with an opportunity from your Saved page.")
+    with st.container(key="retro_hero"):
+        left, right = st.columns([3, 1], vertical_alignment="center")
+        left.info("No applications have been started. Begin with an opportunity from your Saved page.")
+        with right:
+            render_open_mail_animation()
     if st.button(
-        "Open saved opportunities", type="primary", icon=":material/bookmarks:",
+        "Open saved opportunities", type="primary",
         key="applications_open_saved",
     ):
         st.switch_page("app_pages/saved.py")
@@ -78,7 +83,6 @@ if opportunity.is_synthetic:
 else:
     st.link_button(
         "Open official source", opportunity.source.url,
-        icon=":material/open_in_new:",
     )
 
 missing, ready, completed = st.columns(3)
@@ -95,7 +99,7 @@ if missing_profile_fields:
         + ", ".join(field.value.replace("_", " ") for field in missing_profile_fields)
         + "."
     )
-    if st.button("Update profile", icon=":material/person:", key="application_update_profile"):
+    if st.button("Update profile", key="application_update_profile"):
         st.switch_page("app_pages/profile.py")
 
 st.subheader("Application checklist", anchor=False)
@@ -103,12 +107,10 @@ st.caption("Checklist changes are local and never submit an application to the p
 selected_states: dict[str, ChecklistItemState] = {}
 with st.form(f"application_checklist_{workspace.id}", border=False):
     for item in workspace.checklist:
-        with st.container(border=True):
+        with st.container(border=True, key=f"checklist_item_{item.id}"):
             with st.container(horizontal=True):
                 st.badge(
                     STATE_LABELS[item.state], color=state_color(item.state),
-                    icon=(":material/check_circle:" if item.state == ChecklistItemState.COMPLETED
-                          else ":material/radio_button_unchecked:"),
                 )
                 st.markdown(f"**{item.label}**")
             st.markdown(item.description)
@@ -139,7 +141,7 @@ with st.form(f"application_checklist_{workspace.id}", border=False):
             elif item.missing_profile_field is not None:
                 st.caption("The required profile fact is now verified; choose the current state.")
     submitted = st.form_submit_button(
-        "Save checklist", type="primary", icon=":material/save:",
+        "Save checklist", type="primary",
         key="application_save_checklist",
     )
 

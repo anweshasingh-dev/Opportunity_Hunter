@@ -14,20 +14,19 @@ from opportunity_hunter.presentation.view_models.catalog import (
 def eligibility_badge(match: OpportunityMatch) -> None:
     match match.evaluation.status:
         case EligibilityStatus.ELIGIBLE:
-            st.badge("Eligible", color="green", icon=":material/check_circle:")
+            st.badge("Eligible", color="green")
         case EligibilityStatus.INELIGIBLE:
-            st.badge("Not eligible", color="red", icon=":material/cancel:")
+            st.badge("Not eligible", color="red")
         case EligibilityStatus.AMBIGUOUS:
-            st.badge("Review wording", color="orange", icon=":material/help:")
+            st.badge("Review wording", color="orange")
         case _:
-            st.badge("Need information", color="blue", icon=":material/info:")
+            st.badge("Need information", color="blue")
 
 
 def bookmark_button(match: OpportunityMatch, store: WebStore, *, prefix: str) -> None:
     label = "Remove from saved" if match.saved else "Save opportunity"
     if st.button(
         label, key=f"{prefix}_save_{match.opportunity.id}",
-        icon=":material/bookmark_remove:" if match.saved else ":material/bookmark_add:",
     ):
         store.set_saved(match.opportunity.id, saved=not match.saved)
         st.session_state["flash"] = "Removed from saved." if match.saved else (
@@ -41,7 +40,6 @@ def start_application_button(match: OpportunityMatch, store: WebStore, *, prefix
         return
     if st.button(
         "Start application", key=f"{prefix}_start_{match.opportunity.id}",
-        icon=":material/checklist:",
     ):
         result = store.start_application(
             match.opportunity.id, as_of=match.evaluation.evaluated_at,
@@ -60,11 +58,11 @@ def render_cards(
     grid = st.grid(2, min_column_width=340, gap="small")
     for match in matches:
         opportunity = match.opportunity
-        with grid.cell(), st.container(border=True, height="stretch"):
+        with grid.cell(), st.container(border=True, height="stretch", key=f"retro_card_{origin}_{opportunity.id}"):
             st.caption(CATEGORY_LABELS[opportunity.category].upper())
             st.badge(
                 "Synthetic listing" if opportunity.is_synthetic else "Reviewed source" if opportunity.source_review else "Source-linked listing",
-                color="violet" if opportunity.is_synthetic else "blue",
+                color="orange" if opportunity.is_synthetic else "blue",
             )
             st.subheader(opportunity.title, anchor=False)
             st.caption(f"{opportunity.provider} · {opportunity.participation_mode.value.capitalize()}")
@@ -72,12 +70,10 @@ def render_cards(
                 eligibility_badge(match)
                 st.badge(
                     AVAILABILITY_LABELS[match.evaluation.availability.value], color="gray",
-                    icon=":material/schedule:",
                 )
                 st.badge(
                     f"{match.fit.total} / 100 fit" if match.fit else "Not ranked",
-                    color="violet" if match.fit else "gray",
-                    icon=":material/target:" if match.fit else ":material/block:",
+                    color="blue" if match.fit else "gray",
                 )
             deadline = opportunity.primary_deadline
             st.caption(
@@ -91,7 +87,7 @@ def render_cards(
             with st.container(horizontal=True):
                 if st.button(
                     "View evidence", key=f"{origin}_view_{opportunity.id}",
-                    type="primary", icon=":material/manage_search:",
+                    type="primary",
                 ):
                     st.session_state["selected_opportunity"] = opportunity.id
                     st.session_state["detail_origin"] = origin
@@ -104,7 +100,7 @@ def render_detail(match: OpportunityMatch, store: WebStore, *, origin: str) -> N
     opportunity, evaluation = match.opportunity, match.evaluation
     if st.button(
         "Back to opportunities" if origin == "discover" else "Back to saved",
-        key=f"{origin}_back", icon=":material/arrow_back:",
+        key=f"{origin}_back",
     ):
         st.session_state["selected_opportunity"] = None
         st.rerun()
@@ -113,7 +109,7 @@ def render_detail(match: OpportunityMatch, store: WebStore, *, origin: str) -> N
     with st.container(horizontal=True):
         eligibility_badge(match)
         st.badge(AVAILABILITY_LABELS[evaluation.availability.value], color="gray")
-        st.badge("Synthetic listing" if opportunity.is_synthetic else "Source-linked listing", color="violet")
+        st.badge("Synthetic listing" if opportunity.is_synthetic else "Source-linked listing", color="orange")
     st.markdown(opportunity.description)
     with st.container(horizontal=True):
         bookmark_button(match, store, prefix=f"{origin}_detail")
@@ -186,7 +182,7 @@ def render_detail(match: OpportunityMatch, store: WebStore, *, origin: str) -> N
         st.caption("This is a fixture snapshot. The example.org URL is a placeholder.")
         st.text(opportunity.source.url)
     else:
-        st.link_button("Open official source", opportunity.source.url, icon=":material/open_in_new:")
+        st.link_button("Open official source", opportunity.source.url)
     if opportunity.source_review is not None:
         review = opportunity.source_review
         st.caption(
@@ -210,5 +206,5 @@ def render_detail(match: OpportunityMatch, store: WebStore, *, origin: str) -> N
     st.download_button(
         "Download eligibility report", evaluation.model_dump_json(indent=2),
         file_name=f"{opportunity.id}-eligibility.json", mime="application/json",
-        key=f"{origin}_download_{opportunity.id}", icon=":material/download:",
+        key=f"{origin}_download_{opportunity.id}",
     )

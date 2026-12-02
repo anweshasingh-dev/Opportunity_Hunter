@@ -33,11 +33,10 @@ def render_import_receipt() -> None:
         st.info(f'This reviewed preview is already imported: {receipt["title"]}. No duplicate was created.')
     with st.container(horizontal=True):
         if st.button("Open imported opportunity", key="open_imported_opportunity",
-                     type="primary", icon=":material/open_in_new:"):
+                     type="primary"):
             focus_discover(view="imported", opportunity_id=receipt["id"])
             st.switch_page("app_pages/discover.py")
-        if st.button("View imported opportunities", key="view_imported_opportunities",
-                     icon=":material/library_books:"):
+        if st.button("View imported opportunities", key="view_imported_opportunities"):
             focus_discover(view="imported")
             st.switch_page("app_pages/discover.py")
 
@@ -105,7 +104,7 @@ def render_import_review(preview: LivePreview, store: WebStore) -> None:
     )
     if st.button(
         "Import into Discover", key=f"import_submit_{suffix}", disabled=not confirmed,
-        type="primary", icon=":material/library_add:",
+        type="primary",
     ):
         try:
             result = store.import_preview(

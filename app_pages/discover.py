@@ -3,6 +3,7 @@
 import streamlit as st
 
 from opportunity_hunter.presentation.components.opportunities import render_cards, render_detail
+from opportunity_hunter.presentation.animation import render_ghost_animation
 from opportunity_hunter.presentation.state import clear_discover_filters, current_store, scenario_time
 from opportunity_hunter.presentation.view_models.catalog import (
     AVAILABILITY_LABELS,
@@ -24,9 +25,14 @@ detail = next((item for item in workspace.matches if item.opportunity.id == sele
 if detail and st.session_state.get("detail_origin") == "discover":
     render_detail(detail, store, origin="discover")
 else:
-    st.caption("YOUR NEXT CHAPTER")
-    st.title("Find your next opportunity", anchor=False)
-    st.caption("Explore a path, check the evidence, and keep what matters.")
+    with st.container(key="retro_discover_hero"):
+        hero_copy, hero_art = st.columns([3, 2], vertical_alignment="center")
+        with hero_copy:
+            st.caption("YOUR NEXT CHAPTER")
+            st.title("Find your next opportunity", anchor=False)
+            st.markdown("Explore a path, check the evidence, and keep what matters.")
+        with hero_art:
+            render_ghost_animation()
     synthetic_count = sum(match.opportunity.is_synthetic for match in workspace.matches)
     st.caption(
         f"{synthetic_count} synthetic listings and {len(workspace.matches) - synthetic_count} "
@@ -43,8 +49,7 @@ else:
         help="Changing views clears search, category and status filters. Saving bookmarks a catalog listing.",
     )
     st.caption("Imports stay in the catalog. Bookmarks are also available on the Saved page.")
-    st.button("Clear filters", key="discover_clear_filters", on_click=clear_discover_filters,
-              icon=":material/filter_alt_off:")
+    st.button("Clear filters", key="discover_clear_filters", on_click=clear_discover_filters)
 
     query = st.text_input(
         "Search opportunities", key="discover_query", type="search",
@@ -83,7 +88,7 @@ else:
             "Show per lane", [6, 12, 24, "all"], key="discover_limit", width=150,
             format_func=lambda value: "All" if value == "all" else str(value), persist_state="session",
         )
-        if st.button("Run discovery agent", icon=":material/sync:", key="run_discovery_agent"):
+        if st.button("Run discovery agent", key="run_discovery_agent"):
             with st.spinner("Checking trusted fixtures and verifying the catalog..."):
                 trace = store.refresh_catalog(as_of=scenario_time())
             if trace.run.status.value == "succeeded":
@@ -91,7 +96,7 @@ else:
                 st.rerun()
             else:
                 st.error(trace.run.summary)
-        if st.button("Record eligibility checks", icon=":material/fact_check:", key="record_checks"):
+        if st.button("Record eligibility checks", key="record_checks"):
             count = store.record_checks(as_of=scenario_time())
             st.session_state["flash"] = f"Recorded {count} eligibility checks. View the run in Activity."
             st.rerun()
@@ -100,9 +105,10 @@ else:
         availability=availability, sort=sort, catalog_view=catalog_view or "all",
     )
     lanes = group_recommendation_lanes(results, as_of=as_of)
-    lane_metrics = st.grid(4)
-    for lane in RECOMMENDATION_LANE_ORDER:
-        lane_metrics.metric(RECOMMENDATION_LANE_LABELS[lane], len(lanes[lane]), border=True)
+    with st.grid(4):
+        for lane in RECOMMENDATION_LANE_ORDER:
+            with st.container(key=f"lane_metric_{lane.value}"):
+                st.metric(RECOMMENDATION_LANE_LABELS[lane], len(lanes[lane]))
 
     if not results:
         st.info("No opportunities match these filters. Clear a filter or try a broader search.")
@@ -118,7 +124,6 @@ else:
 
         for lane in RECOMMENDATION_LANE_ORDER:
             matches = lanes[lane]
-            st.divider()
             st.subheader(f"{RECOMMENDATION_LANE_LABELS[lane]} ({len(matches)})", anchor=False)
             st.caption(RECOMMENDATION_LANE_DESCRIPTIONS[lane])
             if not matches:

@@ -15,7 +15,7 @@ profile = store.load(as_of=scenario_time()).profile
 st.caption("START WITH YOU")
 st.title("Your profile, your possibilities", anchor=False)
 st.caption("Edit this synthetic profile to see how skills, education and experience change your matches.")
-st.badge(f"Synthetic profile · Version {profile.version}", color="violet", icon=":material/person:")
+st.badge(f"Synthetic profile · Version {profile.version}", color="orange")
 
 if not st.session_state["editor_loaded"]:
     for key, value in editor_defaults(profile).items():
@@ -25,7 +25,7 @@ if not st.session_state["editor_loaded"]:
 
 if st.session_state["editor_base_version"] != profile.version:
     st.warning("A newer version was saved in another session. Your draft is still here; reload before saving.")
-    if st.button("Reload saved profile", key="profile_reload", icon=":material/refresh:"):
+    if st.button("Reload saved profile", key="profile_reload"):
         st.session_state["editor_loaded"] = False
         st.rerun()
 
@@ -75,7 +75,7 @@ with st.container(border=True, key="profile_editor"):
         help="Changed facts remain unverified unless you confirm them. Existing verified facts retain their evidence.",
     )
     submitted = st.button(
-        "Save profile", key="profile_save", type="primary", icon=":material/save:",
+        "Save profile", key="profile_save", type="primary",
     )
 
 if submitted:

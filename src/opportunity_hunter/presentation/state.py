@@ -49,7 +49,7 @@ def scenario_time() -> datetime:
 def flash_message() -> None:
     message = st.session_state.pop("flash", None)
     if message:
-        st.success(message, icon=":material/check_circle:")
+        st.success(message)
 
 
 def clear_discover_filters() -> None:

@@ -71,8 +71,7 @@ def render_live_discovery(store: WebStore) -> None:
     )
     if not model.key_configured:
         st.warning("Configure LLM_API_KEY to extract candidates. Existing catalog data remains available.")
-    if st.button("Find opportunities", key="live_find_run", type="primary",
-                 icon=":material/search:", disabled=disabled):
+    if st.button("Find opportunities", key="live_find_run", type="primary", disabled=disabled):
         try:
             request = DiscoveryRequest(
                 categories=selected, mode=mode,
@@ -112,8 +111,8 @@ def render_live_discovery(store: WebStore) -> None:
     st.text(preview.extraction.opportunity.title.value)
     st.text(preview.extraction.opportunity.description.value)
     st.caption(f"Fetched: {preview.source.retrieved_at.isoformat()}")
-    st.link_button("Open candidate source", preview.source.url, icon=":material/open_in_new:")
-    if st.button("Dismiss candidate", key=f"dismiss_{candidate.id}", icon=":material/close:"):
+    st.link_button("Open candidate source", preview.source.url)
+    if st.button("Dismiss candidate", key=f"dismiss_{candidate.id}"):
         store.dismiss_discovery_candidate(candidate.id)
         st.rerun()
     with st.expander("Read fetched source text"):
