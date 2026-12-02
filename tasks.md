@@ -32,7 +32,8 @@
 - [x] Implement one profile-informed, verified live-discovery path through a replaceable search adapter.
 - [x] Separate eligible/open recommendations from needs-review, ineligible and closed/stale records.
 - [x] Add persistent application workspaces and deterministic requirement checklists.
-- [ ] Add verified drafting and reminders.
+- [x] Add verified-fact drafting, claim blocking, revision history and local approval.
+- [ ] Add reminder proposals and changed-deadline recovery.
 
 Current date: **2 December 2026**
 
@@ -118,11 +119,11 @@ Recommended defaults: use a local demo, fixture fallback, one model provider, on
 
 - [ ] **P0** Implement save/dismiss and workflow states.
 - [x] **P0** Create checklist from opportunity requirements.
-- [ ] **P0** Implement verified fact allowlist.
-- [ ] **P0** Add provider-neutral structured drafting adapter.
-- [ ] **P0** Validate draft claims against fact IDs.
-- [ ] **P0** Build draft review and unsupported-claim UI.
-- [ ] **P0** Add deterministic no-model fallback.
+- [x] **P0** Implement verified fact allowlist.
+- [x] **P0** Add provider-neutral structured drafting adapter.
+- [x] **P0** Validate draft claims against fact IDs.
+- [x] **P0** Build draft review and unsupported-claim UI.
+- [x] **P0** Add deterministic no-model fallback.
 
 **Gate:** A draft can be produced without any unsupported factual claim.
 
@@ -217,10 +218,10 @@ Recommended defaults: use a local demo, fixture fallback, one model provider, on
 - [ ] Dismiss with an explicit relevance reason
 - [x] Application workspace
 - [x] Requirement checklist
-- [ ] Verified fact allowlist
-- [ ] Structured draft
-- [ ] Claim validation
-- [ ] Revision history
+- [x] Verified fact allowlist
+- [x] Structured draft
+- [x] Claim validation
+- [x] Revision history
 - [ ] Reminder proposal
 
 ### Epic E — Discovery coordination, safety and operations
@@ -280,8 +281,8 @@ Never cut:
 - [x] Fixture refresh and live discovery are named and presented as different operations.
 - [ ] Top match shows official source, retrieval time and criterion evidence.
 - [ ] At least one ineligible and one ambiguous case are shown.
-- [ ] Draft cites verified profile facts.
-- [ ] Unsupported claim is blocked.
+- [x] Draft cites verified profile facts.
+- [x] Unsupported claim is blocked.
 - [ ] Reminder waits for exact approval.
 - [ ] Changed deadline produces a visible diff and recalculation.
 - [ ] Activity timeline shows concise actions and outcomes.
@@ -324,4 +325,10 @@ Delivered the Olostep adapter, approved-source fallback, verified-keyword query 
 
 120 automated tests and the full type check pass. Real-runtime learning search, repeat-run model skipping, explicit import and a two-source fallback scan passed using an isolated database. See docs/evaluations/live-discovery.md. Internship/job/conference controls and routing are implemented; those categories have not yet received the same real-provider extraction check.
 
-Next: add verified-fact drafting to the application workspace. No applications, reminders or external messages were sent.
+## Verified drafting delivery evidence - 2 December 2026
+
+Delivered a verified-fact allowlist, provider-neutral citation-selection contract, bounded Gemini adapter, deterministic no-model fallback, locally rendered prose, unsupported-claim placeholders, persisted revisions and local approval. Migration 006 adds draft persistence. Model output can select IDs only; it cannot author factual prose or submit an application.
+
+140 automated tests and the full type check pass. A real Streamlit agent-API run created and approved a fixture draft using an isolated database with no model call and no server warning. No applications, reminders or external messages were sent.
+
+Next: add exact-payload reminder proposals, approval hashing, idempotency and changed-deadline recovery.

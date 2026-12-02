@@ -11,10 +11,10 @@ from opportunity_hunter.presentation.components.import_review import render_impo
 from opportunity_hunter.presentation.state import current_store
 
 st.title("Live sources", anchor=False)
-st.caption("Extract details from an approved official page and inspect the evidence.")
+st.caption("Bring in an opportunity from an official page.")
 st.info(
-    "Extraction produces a preview. Review its source evidence and normalized fields, "
-    "then explicitly import it into Discover. Extraction alone does not change the catalog."
+    "First, check the details we find on the page. Then choose whether to add the "
+    "opportunity to Discover. Nothing is added automatically."
 )
 
 try:
@@ -35,9 +35,8 @@ selected = st.selectbox(
 )
 st.link_button("Open official page", APPROVED_SOURCES[selected][1])
 st.caption(
-    f"Each click fetches one approved page and makes at most one Gemini request. "
-    f"The configured model cost ceiling is ${settings.max_cost_per_run:.2f} per request. "
-    "No profile information is sent. Ordinary page navigation makes no API calls."
+    f"Each click checks one page and can use up to ${settings.max_cost_per_run:.2f} "
+    "in Gemini calls. Your profile is not sent."
 )
 
 if st.button(
@@ -47,7 +46,7 @@ if st.button(
         with st.spinner("Fetching the official page, extracting details and checking quotes..."):
             service = build_live_service(settings)
             st.session_state["live_preview"] = service.preview(selected)
-        st.success("Extraction completed. All returned evidence quotes occur in the fetched text.")
+        st.success("Page checked. Review the details below before adding it.")
     except ExtractionError as error:
         st.error(str(error))
         st.caption("Your offline catalog and any previous successful preview are unchanged.")
@@ -59,15 +58,15 @@ if preview is not None:
     extraction = preview.extraction
     item = extraction.opportunity
     st.divider()
-    st.subheader("Last successful preview", anchor=False)
-    st.caption("Source quotes are checked mechanically; meaning and completeness still need your review.")
+    st.subheader("Page details to review", anchor=False)
+    st.caption("We checked that the quoted text appears on the page. Please check what it means and whether anything is missing.")
     st.text(item.title.value)
-    st.caption(f"Suggested category: {CATEGORY_LABELS[item.category]} (model classification)")
+    st.caption(f"Suggested category: {CATEGORY_LABELS[item.category]}")
     st.text(item.description.value)
     st.link_button("Verify at the source", preview.source.url, key="live_verify_source")
     st.caption(f"Fetched: {preview.source.retrieved_at.isoformat()}")
 
-    with st.expander("Field evidence"):
+    with st.expander("Where these details came from"):
         for label, field in [
             ("Title", item.title), ("Provider", item.provider), ("Description", item.description),
         ]:

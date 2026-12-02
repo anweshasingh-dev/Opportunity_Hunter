@@ -2,7 +2,7 @@
 
 Opportunity Hunter is an evidence-backed opportunity discovery and application-planning tool for students, researchers and professionals. It supports internships, jobs, research conferences, learning opportunities, scholarships, hackathons, fellowships, grants and competitions.
 
-> Status: the offline catalog, deterministic eligibility, relevance ranking, four recommendation lanes, bounded live discovery, persistent candidate review, reviewed import and application checklists are implemented. Drafting and external reminders remain future milestones.
+> Status: the offline catalog, deterministic eligibility, relevance ranking, four recommendation lanes, bounded live discovery, reviewed import, application checklists and verified-fact drafting are implemented. External reminders remain a future milestone.
 
 ## Run the current milestone
 
@@ -144,7 +144,7 @@ The app uses Streamlit, Pydantic and Python's sqlite3; Live sources additionally
 
 ## Next milestone
 
-Add verified-fact drafting inside the application workspace, with claim validation and a deterministic no-model fallback.
+Add reminder proposals with exact-payload approval, idempotency and changed-deadline recovery. External actions must remain optional and disabled until explicitly approved.
 
 The fixture catalog refresh stays separate from real search. There is one discovery coordinator with explicit read-only tools; extraction, profile, eligibility and ranking remain ordinary services. LangChain, LangGraph and ADK are not required.
 

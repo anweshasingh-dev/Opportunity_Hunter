@@ -3,7 +3,9 @@
 import streamlit as st
 from typing import Literal
 
+from opportunity_hunter.application.drafting import DraftingError, display_fact_value
 from opportunity_hunter.domain.models.application import ChecklistItemState
+from opportunity_hunter.domain.models.draft import DraftStatus
 from opportunity_hunter.domain.models.profile import ProfileField, VerificationState
 from opportunity_hunter.presentation.animation import render_open_mail_animation
 from opportunity_hunter.presentation.state import current_store, scenario_time
@@ -28,8 +30,8 @@ catalog = store.load(as_of=scenario_time())
 opportunities = {item.opportunity.id: item.opportunity for item in catalog.matches}
 
 st.caption("APPLICATION WORKSPACE")
-st.title("Move from saved to submitted", anchor=False)
-st.caption("Turn source requirements, deadlines and unresolved evidence into a concrete checklist.")
+st.title("Plan your application", anchor=False)
+st.caption("See what you need, check off tasks, and write a draft.")
 
 if not applications:
     with st.container(key="retro_hero"):
@@ -75,27 +77,30 @@ def fact_is_ready(field: ProfileField) -> bool:
 
 st.header(opportunity.title, anchor=False)
 st.caption(
-    f"{opportunity.provider} · Profile version {workspace.profile_version} · "
+    f"{opportunity.provider} · "
     f"Started {format_datetime(workspace.created_at)}"
 )
 if opportunity.is_synthetic:
-    st.caption("This demo listing uses a synthetic source snapshot.")
+    st.caption("This is an example opportunity, not a real listing.")
 else:
     st.link_button(
         "Open official source", opportunity.source.url,
     )
 
 missing, ready, completed = st.columns(3)
-missing.metric("Missing", workspace.count(ChecklistItemState.MISSING), border=True)
-ready.metric("Ready", workspace.count(ChecklistItemState.READY), border=True)
-completed.metric("Completed", workspace.count(ChecklistItemState.COMPLETED), border=True)
+with missing.container(key="application_metric_missing"):
+    st.metric("Missing", workspace.count(ChecklistItemState.MISSING))
+with ready.container(key="application_metric_ready"):
+    st.metric("Ready", workspace.count(ChecklistItemState.READY))
+with completed.container(key="application_metric_completed"):
+    st.metric("Completed", workspace.count(ChecklistItemState.COMPLETED))
 
 missing_profile_fields = tuple(
     field for field in workspace.missing_profile_fields if not fact_is_ready(field)
 )
 if missing_profile_fields:
     st.warning(
-        "These profile facts are missing or were not verified when this application started: "
+        "Add or confirm these profile details before you continue: "
         + ", ".join(field.value.replace("_", " ") for field in missing_profile_fields)
         + "."
     )
@@ -103,7 +108,7 @@ if missing_profile_fields:
         st.switch_page("app_pages/profile.py")
 
 st.subheader("Application checklist", anchor=False)
-st.caption("Checklist changes are local and never submit an application to the provider.")
+st.caption("Mark what you have done. This does not send an application.")
 selected_states: dict[str, ChecklistItemState] = {}
 with st.form(f"application_checklist_{workspace.id}", border=False):
     for item in workspace.checklist:
@@ -117,14 +122,14 @@ with st.form(f"application_checklist_{workspace.id}", border=False):
             if item.due_at is not None:
                 st.caption(f"Due: {format_datetime(item.due_at)}")
             if item.source_excerpt:
-                with st.expander("Source evidence"):
+                with st.expander("What the listing says"):
                     st.text(item.source_excerpt)
             locked = (
                 item.missing_profile_field is not None
                 and not fact_is_ready(item.missing_profile_field)
             )
             value = st.segmented_control(
-                "State",
+                "Progress",
                 tuple(ChecklistItemState),
                 default=item.state,
                 format_func=lambda state: STATE_LABELS[state],
@@ -139,7 +144,7 @@ with st.form(f"application_checklist_{workspace.id}", border=False):
                     + " in Profile before this item can advance."
                 )
             elif item.missing_profile_field is not None:
-                st.caption("The required profile fact is now verified; choose the current state.")
+                st.caption("Your profile has this detail. Choose your progress above.")
     submitted = st.form_submit_button(
         "Save checklist", type="primary",
         key="application_save_checklist",
@@ -154,6 +159,166 @@ if submitted:
         st.session_state["flash"] = "Application checklist saved."
         st.rerun()
 
+st.subheader("Write your application draft", anchor=False)
 st.caption(
-    f"Source snapshot {workspace.snapshot_id} · Last updated {format_datetime(workspace.updated_at)}"
+    "Start with facts you confirmed in your profile. You can edit the wording and save each version."
 )
+drafts = store.application_drafts(workspace.id)
+latest_draft = drafts[0] if drafts else None
+
+if latest_draft is None:
+    st.info(
+        "Create a starting draft. If a required detail is missing, we will show where to add it."
+    )
+    with st.container(horizontal=True):
+        create_local = st.button(
+            "Create a draft", type="primary", icon=":material/edit_note:",
+            key="application_create_draft",
+        )
+        create_model = st.button(
+            "Get AI help choosing facts", icon=":material/auto_awesome:",
+            key="application_create_model_draft",
+            help=(
+                "Gemini suggests which confirmed profile details to include. "
+                "You can review and edit the draft afterward."
+            ),
+        )
+    if create_local or create_model:
+        try:
+            store.generate_application_draft(
+                workspace.id, as_of=as_of, use_model=create_model,
+            )
+        except (LookupError, ValueError, DraftingError) as error:
+            st.error(str(error))
+        else:
+            st.session_state["flash"] = "Application draft created."
+            st.rerun()
+else:
+    verified_facts = store.draft_facts(workspace.id, as_of=as_of)
+    facts_by_id = {fact.id: fact for fact in verified_facts}
+    requirements_by_id = {item.id: item for item in workspace.checklist}
+    with st.container(horizontal=True):
+        st.badge(f"Version {latest_draft.revision}", color="blue")
+        st.badge(
+            "Approved" if latest_draft.status == DraftStatus.APPROVED else "Review needed",
+            color="green" if latest_draft.status == DraftStatus.APPROVED else "orange",
+        )
+        st.caption("Made from your confirmed profile details")
+    if latest_draft.note and "fallback" in latest_draft.note.lower():
+        st.info("AI help was unavailable, so we created a draft from your confirmed profile details.")
+    if latest_draft.profile_version != profile.version:
+        st.warning(
+            "Your profile has changed. Save a new version of this draft before approving it."
+        )
+
+    selected_facts: dict[str, tuple[str, ...]] = {}
+    edited_text: dict[str, str] = {}
+    with st.container(border=False):
+        for section in latest_draft.sections:
+            requirement_id = section.requirement_ids[0]
+            with st.container(border=True, key=f"draft_section_{section.id}"):
+                with st.container(horizontal=True):
+                    st.badge(
+                        "Profile detail found" if section.supported else "Needs a profile detail",
+                        color="green" if section.supported else "red",
+                    )
+                    st.markdown(f"**{section.heading}**")
+                edited_text[requirement_id] = st.text_area(
+                    "Your wording", value=section.text,
+                    key=f"draft_text_{section.id}", height=120,
+                    help="Edit this in your own words. Check any claims you add before using it.",
+                )
+                selected = st.multiselect(
+                    "Profile details used",
+                    tuple(facts_by_id),
+                    default=tuple(item for item in section.fact_ids if item in facts_by_id),
+                    format_func=lambda fact_id: (
+                        facts_by_id[fact_id].field.value.replace("_", " ")
+                        + ": " + display_fact_value(facts_by_id[fact_id].value)
+                    ),
+                    key=f"draft_facts_{section.id}",
+                    help="Only details you confirmed in Profile appear here.",
+                )
+                selected_facts[requirement_id] = tuple(selected)
+                requirement = requirements_by_id.get(requirement_id)
+                if requirement and requirement.source_excerpt:
+                    with st.expander("What the listing says"):
+                        st.text(requirement.source_excerpt)
+                if section.warning:
+                    st.warning("Add a relevant confirmed detail in Profile before approving this draft.")
+                elif section.fact_ids:
+                    st.caption("Based on your confirmed profile details above.")
+                if section.user_edited:
+                    st.caption("You edited this wording. Please check that every claim is accurate.")
+        save_revision = st.button(
+            "Save changes", icon=":material/save:",
+            key="application_save_draft_revision",
+        )
+
+    if save_revision:
+        try:
+            changed_text = {
+                section.requirement_ids[0]: edited_text[section.requirement_ids[0]]
+                for section in latest_draft.sections
+                if section.user_edited
+                or edited_text[section.requirement_ids[0]] != section.text
+            }
+            store.revise_application_draft(
+                workspace.id, selected_facts, as_of=as_of, edits=changed_text,
+            )
+        except (LookupError, ValueError, DraftingError) as error:
+            st.error(str(error))
+        else:
+            st.session_state["flash"] = "Your draft changes were saved."
+            st.rerun()
+
+    unsaved_changes = any(
+        edited_text[section.requirement_ids[0]] != section.text
+        or selected_facts[section.requirement_ids[0]] != section.fact_ids
+        for section in latest_draft.sections
+    )
+    if unsaved_changes:
+        st.info("You have unsaved changes. Save them before approving this draft.")
+
+    reviewed_edits = False
+    if any(section.user_edited for section in latest_draft.sections):
+        reviewed_edits = st.checkbox(
+            "I checked my edited wording and confirm that its claims are accurate.",
+            key=f"application_review_edits_{latest_draft.id}",
+        )
+    approve = st.button(
+        "Approve this draft", type="primary", icon=":material/verified:",
+        key="application_approve_draft",
+        disabled=(
+            not latest_draft.is_fully_supported
+            or latest_draft.status == DraftStatus.APPROVED
+            or latest_draft.profile_version != profile.version
+            or unsaved_changes
+            or (any(section.user_edited for section in latest_draft.sections) and not reviewed_edits)
+        ),
+        help="This marks the draft reviewed here. You still need to apply on the provider's site.",
+    )
+    if approve:
+        try:
+            store.approve_application_draft(
+                latest_draft.id, as_of=as_of, reviewed_edits=reviewed_edits,
+            )
+        except (LookupError, ValueError, DraftingError) as error:
+            st.error(str(error))
+        else:
+            st.session_state["flash"] = "Draft marked as reviewed. You have not applied yet."
+            st.rerun()
+
+    if len(drafts) > 1:
+        with st.expander(f"Older versions ({len(drafts)})"):
+            for draft in drafts:
+                st.markdown(
+                    f"**Version {draft.revision}** · {draft.status.value} · "
+                    f"{format_datetime(draft.created_at)}"
+                )
+                st.caption(
+                    f"{sum(section.supported for section in draft.sections)} of "
+                    f"{len(draft.sections)} sections have profile details"
+                )
+
+st.caption(f"Last updated {format_datetime(workspace.updated_at)}")

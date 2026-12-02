@@ -19,7 +19,7 @@ from opportunity_hunter.presentation.view_models.catalog import CATEGORY_LABELS
 
 def render_live_discovery(store: WebStore) -> None:
     st.title("Find opportunities", anchor=False)
-    st.caption("Search approved official sources using verified profile keywords, then review candidates.")
+    st.caption("Find opportunities on official sites, then review them before adding them to Discover.")
     try:
         model = LLMSettings.from_environment()
         search = DiscoverySettings.from_environment()
@@ -33,23 +33,23 @@ def render_live_discovery(store: WebStore) -> None:
         key="live_find_categories", persist_state="session",
     )
     mode = st.selectbox(
-        "Discovery mode", ["web_search", "approved_sources"] if search.key_configured else
+        "How to search", ["web_search", "approved_sources"] if search.key_configured else
         ["approved_sources", "web_search"],
-        format_func=lambda value: "Olostep web search" if value == "web_search" else "Approved-source scan",
+        format_func=lambda value: "Search official sites" if value == "web_search" else "Check saved official pages",
         key="live_find_mode", persist_state="session",
     )
     pages = st.selectbox("Maximum pages", [1, 2, 3, 4], index=2,
                          key="live_find_pages", persist_state="session")
     if mode == "web_search":
-        st.caption("Olostep searches only the listed official domains. Returned links are checked again before fetching.")
+        st.caption("Searches only the official sites listed below.")
         if not search.key_configured:
             st.warning("Add OLOSTEP_API_KEY to .env for web search, or choose Approved-source scan.")
     else:
-        st.caption("This mode checks curated official pages. It does not perform an open-web search.")
+        st.caption("Checks a set list of official pages.")
     st.caption(
-        f"Up to {pages} pages, 4 search requests and 90 seconds between bounded calls; "
-        f"preflight model token-cost reservations are limited to ${search.max_cost_usd:.2f} for the run. "
-        "Search credits are separate. No name, income, contact details or documents are sent."
+        f"Checks up to {pages} pages. Gemini use is capped at ${search.max_cost_usd:.2f} "
+        "per search; search service charges are separate. Your name, income, contact details "
+        "and documents are not sent."
     )
     source_urls = {
         category: tuple(source.seed_url for source in SOURCES if source.category == category)

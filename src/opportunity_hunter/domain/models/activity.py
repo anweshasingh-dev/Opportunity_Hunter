@@ -17,6 +17,9 @@ class ActivityKind(StrEnum):
     OPPORTUNITY_IMPORTED = "opportunity_imported"
     APPLICATION_STARTED = "application_started"
     CHECKLIST_UPDATED = "checklist_updated"
+    DRAFT_CREATED = "draft_created"
+    DRAFT_REVISED = "draft_revised"
+    DRAFT_APPROVED = "draft_approved"
 
 
 class ActivityEvent(DomainModel):

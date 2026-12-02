@@ -19,7 +19,7 @@ def render_agent_runs(traces: tuple[AgentTrace, ...]) -> None:
 
     for trace in traces:
         run = trace.run
-        with st.container(border=True):
+        with st.container(border=True, key=f"agent_run_{run.status.value}_{run.id}"):
             color = "green" if run.status == AgentRunStatus.SUCCEEDED else "orange" if run.status in {AgentRunStatus.PARTIAL, AgentRunStatus.STOPPED} else "red"
             st.badge(run.status.value.title(), color=color)
             st.markdown(f"**{run.summary}**")

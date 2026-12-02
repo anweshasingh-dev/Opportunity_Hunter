@@ -102,7 +102,7 @@ class AppTests(unittest.TestCase):
         self.app.switch_page("app_pages/saved.py").run()
         self.app.button(key="saved_start_internship-eligible").click().run()
         self.assertFalse(self.app.exception)
-        self.assertTrue(any("Move from saved to submitted" in item.value for item in self.app.title))
+        self.assertTrue(any("Plan your application" in item.value for item in self.app.title))
         self.assertTrue(any(item.label == "Missing" for item in self.app.metric))
         # Make Applications the AppTest page before testing its rerun-based form workflow.
         self.app.switch_page("app_pages/applications.py").run()
@@ -125,6 +125,34 @@ class AppTests(unittest.TestCase):
         self.assertTrue(any(
             item.label == "Completed" and item.value == "1" for item in fresh.metric
         ))
+
+    def test_create_and_approve_verified_application_draft(self) -> None:
+        self.app.multiselect(key="discover_categories").set_value(["internship"]).run()
+        self.app.button(key="discover_save_internship-eligible").click().run()
+        self.app.switch_page("app_pages/saved.py").run()
+        self.app.button(key="saved_start_internship-eligible").click().run()
+        self.app.switch_page("app_pages/applications.py").run()
+        self.app.button(key="application_create_draft").click().run()
+        self.app.switch_page("app_pages/applications.py").run()
+        self.assertFalse(self.app.exception)
+        self.assertTrue(self.app.text_area)
+        self.assertTrue(all(not item.disabled for item in self.app.text_area))
+        first_text = self.app.text_area[0]
+        first_text.set_value((first_text.value or "") + " I am interested in this role.").run()
+        self.assertTrue(self.app.button(key="application_approve_draft").disabled)
+        self.app.button(key="application_save_draft_revision").click().run()
+        self.app.switch_page("app_pages/applications.py").run()
+        self.assertTrue(self.app.button(key="application_approve_draft").disabled)
+        self.app.checkbox(key=next(item.key for item in self.app.checkbox if item.key and item.key.startswith("application_review_edits_"))).check().run()
+        self.assertFalse(self.app.button(key="application_approve_draft").disabled)
+        self.app.button(key="application_approve_draft").click().run()
+
+        fresh = AppTest.from_file(PROJECT_ROOT / "streamlit_app.py", default_timeout=15).run()
+        fresh.switch_page("app_pages/applications.py").run()
+        self.assertFalse(fresh.exception)
+        self.assertTrue(fresh.button(key="application_approve_draft").disabled)
+        fresh.switch_page("app_pages/activity.py").run()
+        self.assertTrue(any("Application draft approved" in item.value for item in fresh.markdown))
 
     def test_profile_save_changes_eligibility_and_survives_new_session(self) -> None:
         self.app.switch_page("app_pages/profile.py").run()

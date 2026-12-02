@@ -8,6 +8,11 @@ from pathlib import Path
 
 from opportunity_hunter.application.catalog import CatalogService, OpportunityMatch
 from opportunity_hunter.application.applications import ApplicationService, StartApplicationResult
+from opportunity_hunter.application.drafting import (
+    DraftingError,
+    DraftingService,
+    deterministic_proposal,
+)
 from opportunity_hunter.application.discovery_agent import (
     AgentLimits,
     AgentRunFailure,
@@ -27,11 +32,15 @@ from opportunity_hunter.infrastructure.persistence.discovery_repository import S
 from opportunity_hunter.infrastructure.persistence.errors import DuplicateOpportunityError, SnapshotConflictError
 from opportunity_hunter.domain.models.activity import ActivityEvent, ActivityKind
 from opportunity_hunter.domain.models.application import ApplicationWorkspace, ChecklistItemState
+from opportunity_hunter.domain.models.draft import ApplicationDraft, DraftFact
 from opportunity_hunter.domain.models.profile import FactValue, ProfileField, UserProfile
 from opportunity_hunter.infrastructure.fixtures import FixtureOpportunitySource, FixtureSet
 from opportunity_hunter.infrastructure.persistence.agent_repository import SQLiteAgentRunRepository
 from opportunity_hunter.infrastructure.persistence.application_repository import (
     SQLiteApplicationWorkspaceRepository,
+)
+from opportunity_hunter.infrastructure.persistence.draft_repository import (
+    SQLiteApplicationDraftRepository,
 )
 from opportunity_hunter.infrastructure.persistence.activity_repository import SQLiteActivityRepository
 from opportunity_hunter.infrastructure.persistence.database import Database
@@ -68,7 +77,7 @@ class Workspace:
 
 
 class WebStore:
-    schema_version: ClassVar[int] = 5
+    schema_version: ClassVar[int] = 6
 
     def __init__(self, settings: WebSettings) -> None:
         self.settings = settings
@@ -197,6 +206,72 @@ class WebStore:
             ).update_states(
                 DEMO_PROFILE_ID, workspace_id, states, as_of=as_of,
                 now=datetime.now(timezone.utc),
+            )
+
+    @staticmethod
+    def _drafting(connection) -> DraftingService:
+        return DraftingService(
+            SQLiteProfileRepository(connection),
+            SQLiteOpportunityRepository(connection),
+            SQLiteApplicationWorkspaceRepository(connection),
+            SQLiteApplicationDraftRepository(connection),
+            SQLiteActivityRepository(connection),
+        )
+
+    def draft_facts(self, workspace_id: str, *, as_of: datetime) -> tuple[DraftFact, ...]:
+        with self.database.transaction() as connection:
+            return self._drafting(connection).prepare(
+                DEMO_PROFILE_ID, workspace_id, as_of=as_of,
+            ).facts
+
+    def application_drafts(self, workspace_id: str) -> tuple[ApplicationDraft, ...]:
+        with self.database.transaction() as connection:
+            workspace = SQLiteApplicationWorkspaceRepository(connection).get(workspace_id)
+            if workspace is None or workspace.profile_id != DEMO_PROFILE_ID:
+                return ()
+            return SQLiteApplicationDraftRepository(connection).list(workspace_id)
+
+    def generate_application_draft(
+        self, workspace_id: str, *, as_of: datetime, use_model: bool = False,
+    ) -> ApplicationDraft:
+        # Prepare a minimal immutable request, then close the database before any model call.
+        with self.database.transaction() as connection:
+            request = self._drafting(connection).prepare(
+                DEMO_PROFILE_ID, workspace_id, as_of=as_of,
+            )
+        proposal = deterministic_proposal(request)
+        if use_model:
+            try:
+                from opportunity_hunter.infrastructure.config import ConfigurationError, LLMSettings
+                from opportunity_hunter.infrastructure.drafting import GeminiDraftingAdapter
+
+                proposal = GeminiDraftingAdapter(LLMSettings.from_environment()).generate(request)
+            except (ConfigurationError, DraftingError) as error:
+                proposal = deterministic_proposal(
+                    request, note=f"Model unavailable: {error} A safe local fallback was used.",
+                )
+        with self.database.transaction() as connection:
+            return self._drafting(connection).create(
+                request, proposal, as_of=as_of, now=datetime.now(timezone.utc),
+            )
+
+    def revise_application_draft(
+        self, workspace_id: str, selections: dict[str, tuple[str, ...]], *, as_of: datetime,
+        edits: dict[str, str] | None = None,
+    ) -> ApplicationDraft:
+        with self.database.transaction() as connection:
+            return self._drafting(connection).revise(
+                DEMO_PROFILE_ID, workspace_id, selections,
+                as_of=as_of, now=datetime.now(timezone.utc), edits=edits,
+            )
+
+    def approve_application_draft(
+        self, draft_id: str, *, as_of: datetime, reviewed_edits: bool = False,
+    ) -> ApplicationDraft:
+        with self.database.transaction() as connection:
+            return self._drafting(connection).approve(
+                DEMO_PROFILE_ID, draft_id,
+                as_of=as_of, now=datetime.now(timezone.utc), reviewed_edits=reviewed_edits,
             )
 
     def record_checks(self, *, as_of: datetime) -> int:
