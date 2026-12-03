@@ -14,6 +14,18 @@ from opportunity_hunter.domain.models.criteria import EligibilityCriterion
 from opportunity_hunter.domain.models.review import SourceReview
 
 
+class SourceKind(StrEnum):
+    OFFICIAL_PAGE = "official_page"
+    EMAIL = "email"
+
+
+class CommunicationLoad(StrEnum):
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+    UNSPECIFIED = "unspecified"
+
+
 class OpportunityType(StrEnum):
     SCHOLARSHIP = "scholarship"
     HACKATHON = "hackathon"
@@ -53,6 +65,8 @@ class SourceSnapshot(DomainModel):
     url: NonEmptyText
     retrieved_at: datetime
     text: NonEmptyText
+    kind: SourceKind = SourceKind.OFFICIAL_PAGE
+    label: NonEmptyText | None = None
 
     _validate_url = field_validator("url")(canonical_url)
     _validate_timestamp = field_validator("retrieved_at")(aware_datetime)
@@ -85,6 +99,7 @@ class Opportunity(DomainModel):
     unresolved_deadlines: tuple[NonEmptyText, ...] = ()
     source_review: SourceReview | None = None
     participation_mode: ParticipationMode = ParticipationMode.UNSPECIFIED
+    communication_load: CommunicationLoad = CommunicationLoad.UNSPECIFIED
     location: NonEmptyText | None = None
     tags: tuple[NonEmptyText, ...] = ()
     deadline_policy: DeadlinePolicy = DeadlinePolicy.UNSPECIFIED
@@ -93,6 +108,7 @@ class Opportunity(DomainModel):
     opens_at: datetime | None = None
     event_starts_at: datetime | None = None
     event_ends_at: datetime | None = None
+    import_note: NonEmptyText | None = None
 
     @field_validator("opens_at", "event_starts_at", "event_ends_at")
     @classmethod

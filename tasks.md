@@ -33,9 +33,11 @@
 - [x] Separate eligible/open recommendations from needs-review, ineligible and closed/stale records.
 - [x] Add persistent application workspaces and deterministic requirement checklists.
 - [x] Add verified-fact drafting, claim blocking, revision history and local approval.
-- [ ] Add reminder proposals and changed-deadline recovery.
+- [x] Add quote-backed document extraction, confirmed preferences and reviewed email import.
+- [x] Add downloadable calendar files and approval-gated reminder proposals.
+- [x] Add optional signed n8n reminder delivery with no automatic retries.
 
-Current date: **2 December 2026**
+Current date: **3 December 2026**
 
 Submission deadline: **6 December 2026, 11:59 pm IST**  
 Practical strategy: protect the final day for video, README and submission.
@@ -132,10 +134,10 @@ Recommended defaults: use a local demo, fixture fallback, one model provider, on
 - [x] **P0** Implement bounded observe/plan/act/verify/update loop.
 - [x] **P0** Implement typed tools and risk classes.
 - [x] **P0** Apply the bounded controller to real search/extraction tools and persist query/result summaries.
-- [ ] **P0** Implement approval queue and payload hashing.
-- [ ] **P0** Implement idempotent reminder proposal.
+- [x] **P0** Implement reminder approval queue and payload hashing.
+- [x] **P0** Implement idempotent reminder proposal.
 - [ ] **P0** Implement changed-deadline fixture and re-evaluation.
-- [ ] **P0** Build approval UI; the Activity timeline and agent trace are implemented.
+- [x] **P0** Build reminder approval UI; the Activity timeline and agent trace are implemented.
 - [x] **P1** Add cost/time/tool-call telemetry.
 
 **Gate:** Unapproved actions cannot execute; changed deadlines update state safely.
@@ -143,8 +145,8 @@ Recommended defaults: use a local demo, fixture fallback, one model provider, on
 ### Day 6 — 4 Dec: reminders and optional integrations
 
 - [x] **P0** Add source outage and invalid-output fallback for the selected live-search adapter.
-- [ ] **P0** Prepare a reminder proposal from an application checklist and deadline.
-- [ ] **P1** If core is stable, add n8n signed webhook for a reminder workflow.
+- [x] **P0** Prepare a reminder proposal from an application checklist and deadline.
+- [x] **P1** Add a signed n8n webhook for approved reminder delivery.
 - [ ] **P2** Add Google draft/calendar integration only if approval and idempotency tests already pass.
 - [ ] **P2** Add Crustdata only as a clearly separate professional-mode experiment.
 
@@ -222,7 +224,7 @@ Recommended defaults: use a local demo, fixture fallback, one model provider, on
 - [x] Structured draft
 - [x] Claim validation
 - [x] Revision history
-- [ ] Reminder proposal
+- [x] Reminder proposal
 
 ### Epic E — Discovery coordination, safety and operations
 
@@ -230,9 +232,9 @@ Recommended defaults: use a local demo, fixture fallback, one model provider, on
 - [x] Bounded loop
 - [x] Run budgets
 - [ ] Policy engine
-- [ ] Approval queue
-- [ ] Payload hash
-- [ ] Idempotency
+- [x] Reminder approval queue
+- [x] Reminder payload hash
+- [x] Reminder idempotency
 - [x] Audit timeline
 - [ ] Provider circuit breaker
 
@@ -283,7 +285,7 @@ Never cut:
 - [ ] At least one ineligible and one ambiguous case are shown.
 - [x] Draft cites verified profile facts.
 - [x] Unsupported claim is blocked.
-- [ ] Reminder waits for exact approval.
+- [x] Reminder waits for exact approval.
 - [ ] Changed deadline produces a visible diff and recalculation.
 - [ ] Activity timeline shows concise actions and outcomes.
 - [ ] Network-off/fixture mode still works.
@@ -331,4 +333,12 @@ Delivered a verified-fact allowlist, provider-neutral citation-selection contrac
 
 140 automated tests and the full type check pass. A real Streamlit agent-API run created and approved a fixture draft using an isolated database with no model call and no server warning. No applications, reminders or external messages were sent.
 
-Next: add exact-payload reminder proposals, approval hashing, idempotency and changed-deadline recovery.
+Next: add changed-deadline recovery and visible diff/re-evaluation for approved reminders, then evaluate the documented Google integrations after the hackathon.
+
+## Reviewed ingestion and reminder delivery evidence - 3 December 2026
+
+Delivered quote-backed document extraction for text, DOCX, PDFs and images, with optional Tesseract OCR and explicit failure when the binary is absent; confirmed preference drafts that are displayed separately from eligibility; reviewed pasted/`.eml` email import with source evidence, timestamp-aware updates and duplicate prevention; download-only `.ics` deadline files with stable UIDs; local reminder proposals, exact-payload approval/denial/expiry, and optional signed n8n delivery with one manual retry after failure.
+
+Migration 007 adds preferences and migration 008 adds reminders. Email import uses the official page URL as catalog identity and a content hash for the reviewed snapshot; an older received message cannot overwrite a newer one. Reminder approval never sends by itself, n8n failures keep the approval, and no automatic retry exists. Gmail OAuth, Google Calendar writes and Crustdata remain unimplemented and are documented as future work in docs/google-oauth.md.
+
+193 automated tests and the full repository type check pass. Real OCR requires a system Tesseract installation; the tests use a fake OCR adapter, so scanned-document extraction was not verified against a real binary on this machine. No email was sent and no calendar event was created during verification.

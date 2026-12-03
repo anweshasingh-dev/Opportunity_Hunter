@@ -4,7 +4,7 @@ import sqlite3
 from contextlib import contextmanager
 from importlib.resources import files
 from pathlib import Path
-from typing import Generator
+from collections.abc import Iterator
 
 
 class Database:
@@ -15,8 +15,8 @@ class Database:
         if str(path) == ":memory:":
             raise ValueError("use a temporary SQLite file; connections are transaction-scoped")
 
-    @contextmanager
-    def transaction(self) -> Generator[sqlite3.Connection]:
+    @contextmanager  # ty: ignore[deprecated]
+    def transaction(self) -> Iterator[sqlite3.Connection]:
         connection = sqlite3.connect(self.path, timeout=5)
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys = ON")

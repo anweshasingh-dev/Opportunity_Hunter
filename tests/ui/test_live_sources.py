@@ -43,7 +43,7 @@ class LiveSourceUITests(unittest.TestCase):
         self.app.button(key="live_extract").click().run()
         self.assertFalse(self.app.exception)
         self.service.preview.assert_called_once_with("google-ml-crash-course")
-        self.assertTrue(any("All returned evidence" in item.value for item in self.app.success))
+        self.assertTrue(any("Page checked. Review the details below" in item.value for item in self.app.success))
         self.assertTrue(any("Machine Learning Crash Course" in item.value for item in self.app.text))
         self.assertTrue(any("No deadline was extracted" in item.value for item in self.app.info))
         self.app.run()

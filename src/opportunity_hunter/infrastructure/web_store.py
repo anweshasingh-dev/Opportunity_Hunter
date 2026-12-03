@@ -6,6 +6,11 @@ from typing import ClassVar
 from datetime import datetime, timezone
 from pathlib import Path
 
+from opportunity_hunter.application.calendar_files import (
+    CalendarFile,
+    CalendarFileError,
+    build_calendar_file,
+)
 from opportunity_hunter.application.catalog import CatalogService, OpportunityMatch
 from opportunity_hunter.application.applications import ApplicationService, StartApplicationResult
 from opportunity_hunter.application.drafting import (
@@ -13,6 +18,7 @@ from opportunity_hunter.application.drafting import (
     DraftingService,
     deterministic_proposal,
 )
+from opportunity_hunter.application.email_imports import EmailImportError, EmailImportService
 from opportunity_hunter.application.discovery_agent import (
     AgentLimits,
     AgentRunFailure,
@@ -21,10 +27,30 @@ from opportunity_hunter.application.discovery_agent import (
     persist_trace,
 )
 from opportunity_hunter.application.profiles import ProfileService
+from opportunity_hunter.application.preferences import PreferenceService
+from opportunity_hunter.application.reminders import (
+    ReminderDeliveryResult,
+    ReminderError,
+    ReminderService,
+    reminder_webhook_payload,
+)
 from opportunity_hunter.application.ingestion import (
     ImportDecision, ImportResult, ImportReviewError, ReviewedImportService,
 )
 from opportunity_hunter.domain.models.extraction import LivePreview
+from opportunity_hunter.domain.models.document import DocumentExtraction, DocumentFieldConfirmation, DocumentText
+from opportunity_hunter.domain.models.email_import import (
+    EmailImportDecision,
+    EmailImportResult,
+    EmailOpportunityDraft,
+    EmailSource,
+)
+from opportunity_hunter.infrastructure.documents import DocumentExtractionError, extract_document
+from opportunity_hunter.infrastructure.email_import import (
+    parse_eml,
+    propose_email_opportunity,
+    source_from_paste,
+)
 from opportunity_hunter.infrastructure.source_registry import source_allowed
 from opportunity_hunter.application.live_discovery import LiveDiscoveryCoordinator, LiveDiscoveryResult
 from opportunity_hunter.domain.models.discovery import DiscoveryCandidate, DiscoveryRequest
@@ -34,6 +60,9 @@ from opportunity_hunter.domain.models.activity import ActivityEvent, ActivityKin
 from opportunity_hunter.domain.models.application import ApplicationWorkspace, ChecklistItemState
 from opportunity_hunter.domain.models.draft import ApplicationDraft, DraftFact
 from opportunity_hunter.domain.models.profile import FactValue, ProfileField, UserProfile
+from opportunity_hunter.domain.models.preferences import UserPreferences, WorkModePreference
+from opportunity_hunter.domain.models.reminder import ReminderProposal, ReminderStatus
+from opportunity_hunter.domain.models.opportunity import CommunicationLoad, OpportunityType
 from opportunity_hunter.infrastructure.fixtures import FixtureOpportunitySource, FixtureSet
 from opportunity_hunter.infrastructure.persistence.agent_repository import SQLiteAgentRunRepository
 from opportunity_hunter.infrastructure.persistence.application_repository import (
@@ -47,7 +76,15 @@ from opportunity_hunter.infrastructure.persistence.database import Database
 from opportunity_hunter.infrastructure.persistence.evaluation_repository import SQLiteEvaluationRepository
 from opportunity_hunter.infrastructure.persistence.opportunity_repository import SQLiteOpportunityRepository
 from opportunity_hunter.infrastructure.persistence.profile_repository import SQLiteProfileRepository
+from opportunity_hunter.infrastructure.persistence.preference_repository import SQLitePreferenceRepository
+from opportunity_hunter.infrastructure.persistence.reminder_repository import SQLiteReminderRepository
 from opportunity_hunter.infrastructure.persistence.saved_match_repository import SQLiteSavedMatchRepository
+from opportunity_hunter.infrastructure.n8n import (
+    N8NConfigurationError,
+    N8NDeliveryError,
+    N8NSettings,
+    N8NWebhookSender,
+)
 
 DEMO_PROFILE_ID = "student-demo"
 
@@ -74,10 +111,11 @@ class Workspace:
     matches: tuple[OpportunityMatch, ...]
     activity: tuple[ActivityEvent, ...]
     agent_runs: tuple[AgentTrace, ...]
+    preferences: UserPreferences | None = None
 
 
 class WebStore:
-    schema_version: ClassVar[int] = 6
+    schema_version: ClassVar[int] = 8
 
     def __init__(self, settings: WebSettings) -> None:
         self.settings = settings
@@ -94,7 +132,7 @@ class WebStore:
         return CatalogService(
             SQLiteProfileRepository(connection), SQLiteOpportunityRepository(connection),
             SQLiteEvaluationRepository(connection), SQLiteSavedMatchRepository(connection),
-            SQLiteActivityRepository(connection),
+            SQLiteActivityRepository(connection), SQLitePreferenceRepository(connection),
         )
 
     def load(self, *, as_of: datetime) -> Workspace:
@@ -110,6 +148,7 @@ class WebStore:
                     AgentTrace(run=run, steps=run_repository.list_steps(run.id))
                     for run in runs
                 ),
+                preferences=SQLitePreferenceRepository(connection).get(DEMO_PROFILE_ID),
             )
 
     def refresh_catalog(self, *, as_of: datetime) -> AgentTrace:
@@ -274,6 +313,109 @@ class WebStore:
                 as_of=as_of, now=datetime.now(timezone.utc), reviewed_edits=reviewed_edits,
             )
 
+    @staticmethod
+    def _reminders(connection) -> ReminderService:
+        return ReminderService(
+            SQLiteApplicationWorkspaceRepository(connection),
+            SQLiteOpportunityRepository(connection),
+            SQLiteReminderRepository(connection),
+            SQLiteActivityRepository(connection),
+        )
+
+    def calendar_file(self, opportunity_id: str) -> CalendarFile:
+        with self.database.transaction() as connection:
+            opportunity = SQLiteOpportunityRepository(connection).get(opportunity_id)
+        if opportunity is None:
+            raise LookupError(f"Opportunity not found: {opportunity_id}")
+        return build_calendar_file(opportunity)
+
+    def reminder_proposals(
+        self, workspace_id: str, *, now: datetime,
+    ) -> tuple[ReminderProposal, ...]:
+        with self.database.transaction() as connection:
+            return self._reminders(connection).list_for_workspace(
+                DEMO_PROFILE_ID, workspace_id, now=now,
+            )
+
+    def propose_reminder(
+        self, workspace_id: str, deadline_id: str, *, now: datetime,
+    ) -> ReminderProposal:
+        with self.database.transaction() as connection:
+            return self._reminders(connection).propose(
+                DEMO_PROFILE_ID, workspace_id, deadline_id, now=now,
+            )
+
+    def approve_reminder(
+        self, proposal_id: str, *, now: datetime, send_to_n8n: bool,
+    ) -> ReminderDeliveryResult:
+        with self.database.transaction() as connection:
+            approved = self._reminders(connection).review(
+                DEMO_PROFILE_ID, proposal_id, approved=True, now=now,
+            )
+        if not send_to_n8n or approved.delivered_at is not None:
+            return ReminderDeliveryResult(approved)
+        return self._deliver_reminder(approved, now=now)
+
+    def deny_reminder(self, proposal_id: str, *, now: datetime) -> ReminderProposal:
+        with self.database.transaction() as connection:
+            return self._reminders(connection).review(
+                DEMO_PROFILE_ID, proposal_id, approved=False, now=now,
+            )
+
+    def retry_reminder_delivery(
+        self, proposal_id: str, *, now: datetime,
+    ) -> ReminderDeliveryResult:
+        with self.database.transaction() as connection:
+            proposal = SQLiteReminderRepository(connection).get(proposal_id)
+        if proposal is None or proposal.profile_id != DEMO_PROFILE_ID:
+            raise ReminderError("The reminder proposal is unavailable.")
+        if proposal.status != ReminderStatus.APPROVED:
+            raise ReminderError("Only an approved reminder can be delivered.")
+        if proposal.delivered_at is not None:
+            return ReminderDeliveryResult(proposal)
+        return self._deliver_reminder(proposal, now=now)
+
+    def _deliver_reminder(
+        self, proposal: ReminderProposal, *, now: datetime,
+    ) -> ReminderDeliveryResult:
+        # The network call happens outside every database transaction.
+        try:
+            settings = N8NSettings.from_environment()
+            N8NWebhookSender(settings).send(
+                payload=reminder_webhook_payload(proposal),
+                idempotency_key=proposal.idempotency_key,
+                now=now,
+            )
+        except (N8NConfigurationError, N8NDeliveryError) as error:
+            delivery_error = str(error)
+        else:
+            delivery_error = None
+        with self.database.transaction() as connection:
+            updated = self._reminders(connection).record_delivery(
+                DEMO_PROFILE_ID, proposal.id, delivered=delivery_error is None,
+                error=delivery_error, now=now,
+            )
+        return ReminderDeliveryResult(updated, delivery_error)
+
+    def n8n_webhook_status(self) -> tuple[bool, str]:
+        try:
+            settings = N8NSettings.from_environment()
+        except N8NConfigurationError as error:
+            return False, str(error)
+        if not settings.webhook_url:
+            return False, (
+                "n8n delivery is not configured. Approvals are stored locally and nothing is sent."
+            )
+        if not settings.secret_configured:
+            return False, (
+                "N8N_WEBHOOK_SECRET is missing or a placeholder. "
+                "Approvals are stored locally and nothing is sent."
+            )
+        return True, (
+            "Signed n8n delivery is configured. Nothing is sent until you approve an exact "
+            "reminder and choose delivery."
+        )
+
     def record_checks(self, *, as_of: datetime) -> int:
         with self.database.transaction() as connection:
             return self._catalog(connection).record_checks(DEMO_PROFILE_ID, as_of=as_of)
@@ -292,6 +434,87 @@ class WebStore:
                 goals=goals, values=values, confirm_changed_facts=confirm_changed_facts,
                 as_of=as_of,
             )
+
+    def save_preferences(
+        self, *, expected_version: int, raw_notes: str,
+        priority_categories: tuple[OpportunityType, ...],
+        work_mode: WorkModePreference, min_hours_per_week: int | None,
+        max_hours_per_week: int | None, meeting_load: CommunicationLoad,
+        confirmed: bool, now: datetime,
+    ) -> UserPreferences:
+        with self.database.transaction() as connection:
+            return PreferenceService(
+                SQLiteProfileRepository(connection), SQLitePreferenceRepository(connection),
+                SQLiteActivityRepository(connection),
+            ).save(
+                DEMO_PROFILE_ID, expected_version=expected_version, raw_notes=raw_notes,
+                priority_categories=priority_categories, work_mode=work_mode,
+                min_hours_per_week=min_hours_per_week,
+                max_hours_per_week=max_hours_per_week, meeting_load=meeting_load,
+                confirmed=confirmed, now=now,
+            )
+
+    @staticmethod
+    def extract_document(
+        *, file_name: str, data: bytes, media_type: str,
+    ) -> DocumentText:
+        return extract_document(file_name=file_name, data=data, media_type=media_type)
+
+    @staticmethod
+    def propose_document_fields(document: DocumentText) -> DocumentExtraction:
+        from opportunity_hunter.infrastructure.documents import propose_profile_fields
+
+        return propose_profile_fields(document)
+
+    def apply_document_fields(
+        self, *, expected_version: int, document: DocumentText,
+        confirmations: tuple[DocumentFieldConfirmation, ...], confirmed: bool,
+        as_of: datetime, now: datetime,
+    ) -> UserProfile:
+        with self.database.transaction() as connection:
+            return ProfileService(
+                SQLiteProfileRepository(connection), SQLiteActivityRepository(connection),
+            ).apply_document_fields(
+                DEMO_PROFILE_ID, expected_version=expected_version, document=document,
+                confirmations=confirmations, confirmed=confirmed, as_of=as_of, now=now,
+            )
+
+    @staticmethod
+    def parse_email_file(data: bytes, *, file_name: str) -> EmailSource:
+        return parse_eml(data, file_name=file_name)
+
+    @staticmethod
+    def email_source_from_paste(
+        *, subject: str, sender: str, received_at: datetime, body: str,
+    ) -> EmailSource:
+        return source_from_paste(
+            subject=subject, sender=sender, received_at=received_at, body=body,
+        )
+
+    @staticmethod
+    def propose_email_opportunity(source: EmailSource) -> EmailOpportunityDraft:
+        return propose_email_opportunity(source)
+
+    def import_email(
+        self, source: EmailSource, decision: EmailImportDecision, *,
+        as_of: datetime, now: datetime,
+    ) -> EmailImportResult:
+        try:
+            with self.database.transaction() as connection:
+                connection.execute("BEGIN IMMEDIATE")
+                return EmailImportService(
+                    SQLiteOpportunityRepository(connection),
+                    SQLiteProfileRepository(connection),
+                    SQLiteEvaluationRepository(connection),
+                    SQLiteActivityRepository(connection),
+                ).import_email(
+                    DEMO_PROFILE_ID, source, decision, as_of=as_of, now=now,
+                )
+        except (DuplicateOpportunityError, SnapshotConflictError):
+            raise EmailImportError(
+                "The catalog already contains a conflicting record for this link. "
+                "Review the existing listing in Discover."
+            ) from None
 
     def run_live_discovery(
         self, request: DiscoveryRequest, coordinator: LiveDiscoveryCoordinator,

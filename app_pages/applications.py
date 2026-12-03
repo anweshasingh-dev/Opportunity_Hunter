@@ -1,11 +1,16 @@
 """Application readiness workspace with a persisted evidence checklist."""
 
-import streamlit as st
+from datetime import datetime, timezone
 from typing import Literal
 
+import streamlit as st
+
+from opportunity_hunter.application.calendar_files import CalendarFileError
 from opportunity_hunter.application.drafting import DraftingError, display_fact_value
+from opportunity_hunter.application.reminders import ReminderError
 from opportunity_hunter.domain.models.application import ChecklistItemState
 from opportunity_hunter.domain.models.draft import DraftStatus
+from opportunity_hunter.domain.models.reminder import ReminderStatus
 from opportunity_hunter.domain.models.profile import ProfileField, VerificationState
 from opportunity_hunter.presentation.animation import render_open_mail_animation
 from opportunity_hunter.presentation.state import current_store, scenario_time
@@ -158,6 +163,155 @@ if submitted:
     else:
         st.session_state["flash"] = "Application checklist saved."
         st.rerun()
+
+st.subheader("Deadline calendar and reminders", anchor=False)
+st.caption(
+    "A calendar file is a download only. Reminder approvals use the current time, not the "
+    "scenario date; nothing is sent until you approve the exact message shown here."
+)
+deadline = opportunity.primary_deadline
+if deadline is None:
+    st.info(
+        "This listing has no reviewed fixed deadline. Rolling or unknown availability cannot "
+        "produce a calendar event or reminder proposal."
+    )
+else:
+    try:
+        calendar = store.calendar_file(opportunity.id)
+    except (CalendarFileError, LookupError) as error:
+        st.info(str(error))
+    else:
+        st.download_button(
+            "Download calendar file (.ics)", data=calendar.content,
+            file_name=calendar.file_name, mime="text/calendar",
+            key=f"application_calendar_{workspace.id}",
+            help="This downloads a standard calendar file. It does not create a Google Calendar event.",
+        )
+        st.caption(
+            f"Stable event ID: {calendar.event_uid} · No calendar event is created automatically."
+        )
+
+    now = datetime.now(timezone.utc)
+    n8n_ready, n8n_message = store.n8n_webhook_status()
+    if n8n_ready:
+        st.caption(n8n_message)
+    else:
+        st.info(n8n_message)
+    proposals = store.reminder_proposals(workspace.id, now=now)
+    if st.button(
+        "Prepare reminder proposal", key=f"application_propose_{workspace.id}",
+        help="Creates a local proposal from this checklist and the reviewed deadline. It does not send anything.",
+    ):
+        try:
+            store.propose_reminder(workspace.id, deadline.id, now=now)
+        except (ReminderError, LookupError, ValueError) as error:
+            st.error(str(error))
+        else:
+            st.session_state["flash"] = "Reminder proposal prepared. Review the exact message before approving it."
+            st.rerun()
+
+    if not proposals:
+        st.caption("No reminder proposal exists for this application yet.")
+    for proposal in proposals:
+        with st.container(border=True, key=f"reminder_card_{proposal.id}"):
+            with st.container(horizontal=True):
+                st.badge(
+                    {
+                        ReminderStatus.PROPOSED: "Needs review",
+                        ReminderStatus.APPROVED: "Approved",
+                        ReminderStatus.DENIED: "Denied",
+                        ReminderStatus.EXPIRED: "Expired",
+                    }[proposal.status],
+                    color={
+                        ReminderStatus.PROPOSED: "orange",
+                        ReminderStatus.APPROVED: "green",
+                        ReminderStatus.DENIED: "gray",
+                        ReminderStatus.EXPIRED: "red",
+                    }[proposal.status],
+                )
+                st.caption(f"Deadline {format_datetime(proposal.deadline_at)}")
+            st.markdown(f"**{proposal.subject}**")
+            st.text(proposal.message)
+            st.caption(
+                f"Payload SHA-256 {proposal.payload_hash[:16]}… · "
+                f"Idempotency {proposal.idempotency_key}"
+            )
+            if proposal.delivered_at is not None:
+                st.success(f"Delivered to n8n at {format_datetime(proposal.delivered_at)}.")
+            elif proposal.delivery_error:
+                st.error(f"Last delivery attempt failed: {proposal.delivery_error}")
+                if n8n_ready and proposal.status == ReminderStatus.APPROVED:
+                    if st.button(
+                        "Retry delivery once", key=f"reminder_retry_{proposal.id}",
+                        help="A manual retry sends the same approved payload. There are no automatic retries.",
+                    ):
+                        try:
+                            result = store.retry_reminder_delivery(proposal.id, now=now)
+                        except (ReminderError, ValueError) as error:
+                            st.error(str(error))
+                        else:
+                            st.session_state["flash"] = (
+                                "Reminder delivered after the manual retry."
+                                if result.delivery_error is None else
+                                "Delivery still failed; the reminder remains approved locally."
+                            )
+                            st.rerun()
+            if proposal.status == ReminderStatus.PROPOSED:
+                send_to_n8n = st.checkbox(
+                    "Send this exact message to n8n after approval",
+                    value=False, disabled=not n8n_ready,
+                    key=f"reminder_send_{proposal.id}",
+                    help=(
+                        "Optional. Approval alone never sends. Delivery uses a signed webhook "
+                        "with this proposal's idempotency key."
+                    ),
+                )
+                with st.container(horizontal=True):
+                    approve = st.button(
+                        "Approve this reminder", type="primary",
+                        key=f"reminder_approve_{proposal.id}",
+                    )
+                    deny = st.button(
+                        "Deny", key=f"reminder_deny_{proposal.id}",
+                    )
+                if approve:
+                    try:
+                        result = store.approve_reminder(
+                            proposal.id, now=now, send_to_n8n=send_to_n8n,
+                        )
+                    except (ReminderError, ValueError) as error:
+                        st.error(str(error))
+                    else:
+                        if result.delivery_error is not None:
+                            st.session_state["flash"] = (
+                                "Reminder approved locally, but n8n delivery failed. "
+                                "The approval was kept; no automatic retry was made."
+                            )
+                        elif result.proposal.delivered_at is not None:
+                            st.session_state["flash"] = "Reminder approved and delivered to n8n."
+                        else:
+                            st.session_state["flash"] = (
+                                "Reminder approved locally. Nothing was sent externally."
+                            )
+                        st.rerun()
+                if deny:
+                    try:
+                        store.deny_reminder(proposal.id, now=now)
+                    except (ReminderError, ValueError) as error:
+                        st.error(str(error))
+                    else:
+                        st.session_state["flash"] = "Reminder denied. Nothing will be sent."
+                        st.rerun()
+            elif proposal.status == ReminderStatus.APPROVED:
+                st.caption(
+                    "Approved locally. External delivery is a separate explicit action."
+                    if proposal.delivered_at is None else
+                    "The signed webhook accepted this payload."
+                )
+            elif proposal.status == ReminderStatus.DENIED:
+                st.caption("Denied. No message will be sent.")
+            else:
+                st.caption("Expired. The deadline passed before this reminder was delivered.")
 
 st.subheader("Write your application draft", anchor=False)
 st.caption(

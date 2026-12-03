@@ -20,6 +20,15 @@ class ActivityKind(StrEnum):
     DRAFT_CREATED = "draft_created"
     DRAFT_REVISED = "draft_revised"
     DRAFT_APPROVED = "draft_approved"
+    PROFILE_DOCUMENT_IMPORTED = "profile_document_imported"
+    PREFERENCES_SAVED = "preferences_saved"
+    EMAIL_IMPORTED = "email_imported"
+    CALENDAR_FILE_CREATED = "calendar_file_created"
+    REMINDER_PROPOSED = "reminder_proposed"
+    REMINDER_APPROVED = "reminder_approved"
+    REMINDER_DENIED = "reminder_denied"
+    REMINDER_DELIVERED = "reminder_delivered"
+    REMINDER_DELIVERY_FAILED = "reminder_delivery_failed"
 
 
 class ActivityEvent(DomainModel):

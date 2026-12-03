@@ -63,6 +63,12 @@ class SQLiteOpportunityRepository:
         ).fetchone()
         return Opportunity.model_validate_json(row["payload"]) if row else None
 
+    def get_by_url(self, url: str) -> Opportunity | None:
+        row = self.connection.execute(
+            "SELECT payload FROM opportunities WHERE canonical_url=?", (url,)
+        ).fetchone()
+        return Opportunity.model_validate_json(row["payload"]) if row else None
+
     def list(self, category: OpportunityType | None = None) -> tuple[Opportunity, ...]:
         if category is None:
             rows = self.connection.execute("SELECT payload FROM opportunities ORDER BY id")
