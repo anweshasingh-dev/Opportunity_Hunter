@@ -120,7 +120,7 @@ fixtures/
   opportunities/
 ~~~
 
-The core and web interface now implement these boundaries, including a bounded catalog-refresh controller over trusted fixtures. This fixture controller has no model, search or network tool. A separate live discovery coordinator now wires typed search, official-page reading and Gemini extraction services; drafting and external actions remain future milestones.
+The core and web interface now implement these boundaries, including a bounded catalog-refresh controller over trusted fixtures. This fixture controller has no model, search or network tool. A separate live discovery coordinator wires typed search, official-page reading and Gemini extraction services; document/email review, drafting, calendar export and approval-gated reminder delivery are implemented. Gmail OAuth, Google Calendar writes and Crustdata enrichment remain future milestones.
 
 ### Dependency direction
 
@@ -221,6 +221,8 @@ stateDiagram-v2
 ~~~
 
 Approval binds to the exact action type, destination and payload hash. Changed arguments require new approval. The action uses an idempotency key so retries cannot create duplicate reminders, messages or calendar events.
+
+The implemented reminder path follows this model: `ReminderProposal` stores the exact subject, message, deadline and payload hash; approval and delivery are separate actions; n8n delivery is a signed, non-retried POST. Gmail and Google Calendar writes remain unimplemented and must use the same gate when added.
 
 ## 7. Agent design
 
@@ -360,11 +362,11 @@ Recommended first live-discovery adapter. Use search for candidate official link
 
 ### N8nWorkflow
 
-Optional after MVP. Suitable for scheduled refresh, notification fan-out and approved Gmail/Calendar workflows. The application should call a signed webhook with an idempotency key and minimal payload. n8n must not become the source of truth.
+Implemented for approved reminder delivery. The application calls one signed HTTPS webhook with an idempotency key and a minimal payload containing the reviewed message, deadline, proposal/workspace/opportunity IDs and payload hash. n8n must verify the HMAC-SHA256 signature over the timestamp and exact raw body, reject stale timestamps, deduplicate by idempotency key and return 2xx only after accepting responsibility. The app does not retry automatically; a failed delivery keeps the local approval and exposes one manual retry. n8n is not the source of truth. See docs/n8n-reminders.md.
 
 ### GoogleActions
 
-Stretch goal. Use minimum OAuth scopes. Create drafts or proposed calendar events first. External execution requires approval and confirmation. Store only token references in an appropriate secret store.
+Future integration. Use minimum OAuth scopes. Gmail import must read only user-selected messages, use `historyId` incremental sync with a full-resync fallback, and still require review before catalog import. Calendar writes must create or update only events the app owns, using stable base32hex event IDs and ETag-safe updates after explicit approval. Store tokens outside SQLite in an OS keychain or secret manager, provide revocation/deletion, and complete Google verification plus CASA for restricted scopes. See docs/google-oauth.md.
 
 ### CrustdataEnrichment
 
@@ -570,3 +572,21 @@ Migration 005 adds application_workspaces and ordered checklist_items with profi
 DraftingService builds an allowlist only from profile facts verified by the scenario time and prepares requirement records from the workspace's immutable source snapshot. A provider-neutral adapter returns requirement-to-fact ID selections, never free-form claims. The Gemini implementation is schema-constrained, has no tools, makes one bounded attempt and runs outside database transactions. A deterministic selector remains available without a model and is used when model configuration or execution fails.
 
 The service validates every selected ID and its required profile field, then renders prose locally from exact verified values. Unknown, missing or irrelevant citations become visible placeholders and block approval. Migration 006 persists ordered revisions and approval state; model-assisted, fallback and user-reviewed selections share the same validation path. Approval is local and auditable and never submits an application or performs an external action.
+
+## Reviewed document, preference and email milestone - 3 December 2026
+
+DocumentText holds page text, a content hash and OCR provenance only; the uploaded file is not persisted. The deterministic reader accepts `.txt`, `.md`, `.pdf`, `.docx` and image formats, caps uploads at 10 MB and PDFs at 20 pages, and routes scanned pages through a replaceable Tesseract adapter. A missing Tesseract binary is a visible failure, not an empty extraction. ProposedProfileField requires a literal quote on a named page; ProfileService applies only explicitly confirmed values and records the quote as evidence. Scanned/image support depends on the system Tesseract binary.
+
+UserPreferences stores confirmed priority categories, work mode, weekly hour limits and meeting load. PreferenceParser is deliberately narrow and returns parser notes; the draft is editable and is not persisted until confirmation. PreferenceAssessment compares saved preferences with explicit opportunity attributes, labels the rest Unknown and never changes eligibility. A preference is not an eligibility criterion.
+
+EmailSource accepts pasted content or one parsed `.eml` file, records the received timestamp with timezone, collects visible links and hashes the reviewed evidence text. EmailOpportunityDraft requires literal source quotes for every proposed field. EmailImportService converts supported deadline wording conservatively, updates only when a newer received timestamp arrives, rejects collisions with an existing official-page listing, and reuses the reviewed import transaction for the listing, snapshot, evaluation and Activity event. Gmail mailbox access is not implemented.
+
+Migration 007 adds confirmed preferences. The Documents, Preferences and Email import pages keep extraction review local and expose Unknown rather than guessing.
+
+## Calendar file and reminder milestone - 3 December 2026
+
+build_calendar_file produces one download-only VEVENT for a reviewed fixed primary deadline. The event UID is a stable hash of the opportunity and deadline, DTSTART/DTEND are UTC, SEQUENCE is 0, and rolling or unknown availability is rejected. No calendar provider is called.
+
+ReminderProposal freezes the subject, message, deadline, payload hash and idempotency key. ReminderService separates proposal, review and delivery: creation is local and idempotent; approval and denial are terminal review decisions; expired deadlines cannot be approved; delivery is allowed only for an approved, undelivered proposal. A changed checklist or deadline produces a different payload and requires fresh approval.
+
+Migration 008 persists reminders and delivery state. N8NSettings requires HTTPS except for localhost, rejects embedded credentials and fragments, and does not follow redirects. The sender signs the Unix timestamp and exact body bytes with HMAC-SHA256, includes the idempotency key, makes one POST and never retries automatically. Delivery runs outside the database transaction; a failure records a sanitized error while keeping the local approval and exposes one manual retry through WebStore. The .ics flow and the signed n8n contract are documented in docs/n8n-reminders.md; Google OAuth and Calendar writes remain future work.

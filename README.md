@@ -2,7 +2,7 @@
 
 Opportunity Hunter is an evidence-backed opportunity discovery and application-planning tool for students, researchers and professionals. It supports internships, jobs, research conferences, learning opportunities, scholarships, hackathons, fellowships, grants and competitions.
 
-> Status: the offline catalog, deterministic eligibility, relevance ranking, four recommendation lanes, bounded live discovery, reviewed import, application checklists and verified-fact drafting are implemented. External reminders remain a future milestone.
+> Status: the offline catalog, deterministic eligibility, relevance ranking, four recommendation lanes, bounded live discovery, reviewed import, application checklists, verified-fact drafting, quote-backed document extraction, confirmed preferences, reviewed email import, downloadable calendar files and approval-gated reminders are implemented. Optional reminders can be delivered to a signed n8n webhook after explicit approval. Gmail OAuth, Google Calendar writes, Crustdata enrichment and automatic reminder scheduling are not implemented.
 
 ## Run the current milestone
 
@@ -19,9 +19,12 @@ Open the local URL printed by Streamlit, usually http://localhost:8501.
 - Discover: search/filter all nine catalog categories, inspect the relevance score and criterion evidence.
 - Demo catalog refresh: reload and verify trusted fixtures through a bounded observe/plan/act/verify/update loop. This is not live web discovery.
 - Profile: edit the synthetic applicant; Save creates a new profile version.
+- Documents: upload a text file, PDF, DOCX or image and review quote-backed profile proposals. The original file is not stored.
+- Preferences: turn special notes into an editable preference draft, then confirm it. Preferences are shown separately from eligibility and never disqualify an opportunity.
+- Email import: paste an email or upload one `.eml`, review the exact quoted evidence and import only after confirmation. No mailbox is connected.
 - Saved: add/remove bookmarks and revisit their current eligibility.
-- Applications: start from a saved opportunity, review a deterministic evidence/deadline checklist and persist missing, ready or completed states.
-- Activity: view persisted profile, bookmark, evaluation and discovery-agent actions, including structured run steps.
+- Applications: start from a saved opportunity, review a deterministic evidence/deadline checklist and persist missing, ready or completed states. Download a reviewed `.ics` calendar file and prepare a reminder proposal for the reviewed primary deadline.
+- Activity: view persisted profile, bookmark, evaluation, email import, calendar and reminder actions, including structured run steps.
 
 The web app uses data/web_demo.db, separate from the CLI demonstration. Profile edits, bookmarks and application workspaces survive a browser refresh and server restart. Browsing previews eligibility without adding history; Record eligibility checks stores a full run.
 
@@ -69,6 +72,28 @@ The reader permits only curated HTTPS source URLs, checks robots.txt, rejects re
 
 The extraction smoke test is recorded in [docs/evaluations/live-extraction.md](docs/evaluations/live-extraction.md); the completed import/restart verification and normalization limits are in [docs/evaluations/reviewed-import.md](docs/evaluations/reviewed-import.md).
 
+## Documents, preferences and email import
+
+Open Documents to upload one file up to 10 MB: `.txt`, `.md`, `.pdf`, `.docx`, `.png`, `.jpg`, `.jpeg`, `.tif` or `.tiff`. PDFs are limited to 20 pages and extracted text to 200,000 bytes. The app reads the file in memory, extracts text with a PDF text layer or `python-docx`, and uses Tesseract only for scanned pages or images. Tesseract is a system prerequisite, not a Python-only dependency; without it, OCR fails safely with a visible message instead of guessing. Original uploads are not persisted.
+
+Every proposed profile field must quote literal text from a specific page. You can review, edit or omit each proposal; only confirmed fields create a new profile version, and the quote is retained as evidence. A document is not treated as a complete or verified profile.
+
+Open Preferences to paste special notes such as "internships first", "remote only" or "at most 20 hours per week". The conservative parser produces an editable draft and records which phrases it understood. Confirm the draft to save it. Preference checks appear beside opportunities as aligned, not aligned or Unknown; they are never hard eligibility rules. If an opportunity does not state work mode, hours or meeting load, the comparison stays Unknown.
+
+Open Email import to paste a message or upload one `.eml` file. The email subject, sender, received timestamp with timezone, body and links are treated as untrusted source text. The app proposes a title, provider, category, description, official link, deadline quote and requirement quotes, and every proposal is shown with its literal quote. You can correct the draft and must confirm the review before import. The linked official page is the duplicate-prevention identity; a content hash identifies the email snapshot. Re-importing the same review is idempotent, a newer received message can update the existing listing, and an older message cannot overwrite a newer one. The app never reads a mailbox or sends email.
+
+Gmail OAuth and Google Calendar are future integrations. Their minimum scopes, Google verification/CASA requirements, token handling, incremental sync and stable calendar IDs are documented in [docs/google-oauth.md](docs/google-oauth.md). They are not presented as working features.
+
+## Calendar files and approval-gated reminders
+
+For a saved application with a reviewed, fixed primary deadline, Applications offers **Download calendar file (.ics)**. The file contains one 30-minute UTC event, a stable UID derived from the opportunity and deadline, `SEQUENCE:0`, the source URL and a verify-at-the-source warning. It is a download only: the app does not create a calendar event. Rolling or unknown deadlines cannot produce a file.
+
+**Prepare reminder proposal** builds a local message from the current checklist counts, remaining items, the deadline label and timestamp, and the source URL. Nothing is sent when the proposal is created. The exact subject, body, payload SHA-256 and idempotency key are shown for review. Approving stores the approval locally; denying is final; a proposal whose deadline passes is expired. A changed checklist or deadline creates a new payload and requires a new approval.
+
+If `N8N_WEBHOOK_URL` and `N8N_WEBHOOK_SECRET` are configured, approval offers a separate opt-in checkbox to deliver the approved message to n8n. The request is one signed HTTPS POST with an idempotency key, no redirects and no automatic retries. A 2xx response means n8n accepted the payload, not that a person received an email. On failure the local approval is kept, a sanitized error is stored and one manual retry is available. The full contract and a receiver verification example are in [docs/n8n-reminders.md](docs/n8n-reminders.md).
+
+## Original CLI
+
 The original CLI remains available:
 
 ~~~powershell
@@ -92,33 +117,33 @@ All 24 fixture listings and the profile are **synthetic**. Their example.org URL
 
 ~~~text
 src/opportunity_hunter/
-  domain/models/                 Profiles, opportunities, evaluations, application checklists and agent traces
-  domain/services/               Deterministic comparison, eligibility and ranking rules
-  application/                   Repository ports, matching use cases and bounded catalog/discovery coordination
-  presentation/components/       Shared opportunity cards and evidence view
-  presentation/view_models/      Readable labels, filters and profile field conversions
+  domain/models/                 Profiles, opportunities, evaluations, applications, documents, preferences, emails and reminders
+  domain/services/               Deterministic comparison, eligibility, ranking and preference rules
+  application/                   Repository ports, matching, import, calendar and reminder use cases
+  presentation/components/       Shared opportunity cards, evidence view and import review
+  presentation/view_models/      Readable labels, filters, document and profile conversions
   presentation/state.py          Transient session initialization
-  infrastructure/                Fixture loader and SQLite implementations
+  infrastructure/                Fixture loader, document/email readers, n8n client and SQLite implementations
     web_store.py                 UI facade and transaction composition
     persistence/migrations/      Versioned SQL schema
   cli.py                         Local demonstration and dependency wiring
 fixtures/                        Synthetic records and expected outcomes
-tests/unit/                      Model validation, eligibility and ranking
-tests/integration/               Persistence and complete matching workflow
+tests/unit/                      Model validation, eligibility, ranking, documents, email and reminders
+tests/integration/               Persistence, adapters and complete workflows
 tests/ui/                        Page and widget workflows with AppTest
 streamlit_app.py                 Web entry point and native navigation
-app_pages/                       Thin Discover, Profile, Saved, Applications and Activity scripts
+app_pages/                       Thin Discover, Profile, Documents, Preferences, Email import, Saved, Applications and Activity scripts
 ~~~
 
 Domain logic has no dependency on SQLite, Streamlit or external providers. The application layer uses repository interfaces. The CLI wires those interfaces to concrete storage implementations.
 
-Run uv run ty check to type-check the full repository. The 133 tests cover application workspace persistence and UI, deterministic checklists, profile-fact locks, recommendation lanes, live search contracts, bounded discovery, candidate persistence, reviewed imports, source history, replay protection, rollback and all 24 labeled eligibility scenarios.
+Run uv run ty check to type-check the full repository. The 193 tests cover application workspace persistence and UI, deterministic checklists, profile-fact locks, document extraction and OCR failure, preference separation, reviewed email import and duplicate prevention, recommendation lanes, live search contracts, bounded discovery, candidate persistence, reviewed imports, source history, replay protection, calendar-file generation, reminder approval and delivery failure, additive migration upgrades, rollback and all 24 labeled eligibility scenarios.
 
 ## Target MVP outcome
 
-The implemented milestone lets a student edit a synthetic demo profile, browse a curated catalog, understand eligibility and relevance, inspect evidence, search approved sources, review/import candidates, save opportunities and track an application checklist.
+The implemented milestone lets a student edit a synthetic demo profile, extract quote-backed facts from a document, confirm special preferences, browse a curated catalog, understand eligibility and relevance, inspect evidence, search approved sources, review/import candidates from pages or email, save opportunities, track an application checklist, download a reviewed deadline file and approve a local reminder proposal without the system acting on their behalf.
 
-The target hackathon MVP additionally lets the student prepare a verified-fact draft and approve reminder proposals without the system submitting anything on their behalf. These target capabilities must not be presented as implemented until their end-to-end flows and failure paths pass.
+Gmail mailbox access, Google Calendar writes, Crustdata enrichment and automatic reminder scheduling remain future work. They must not be presented as implemented until their end-to-end flows, least-privilege credentials and failure paths pass.
 
 ## Planning documents
 
@@ -127,7 +152,9 @@ The target hackathon MVP additionally lets the student prepare a verified-fact d
 - [design.md](design.md) — information architecture, screens, interaction states and visual direction
 - [rules.md](rules.md) — product, safety, data, engineering and hackathon rules
 - [tasks.md](tasks.md) — implementation backlog and deadline-oriented delivery plan
-- [setup.md](setup.md) — planned environment setup and service-account checklist
+- [setup.md](setup.md) — environment setup and service-account checklist
+- [docs/google-oauth.md](docs/google-oauth.md) — future Gmail/Calendar scopes, verification and token rules
+- [docs/n8n-reminders.md](docs/n8n-reminders.md) — signed reminder webhook contract and receiver example
 
 ## Proposed stack
 
@@ -136,15 +163,15 @@ The target hackathon MVP additionally lets the student prepare a verified-fact d
 - SQLite behind a repository layer for the local demo
 - Pydantic 2 schemas for validated structured data
 - A provider-neutral LLM adapter for extraction and drafting
-- Deterministic Python rules for eligibility and ranking
+- Deterministic Python rules for eligibility, ranking and preferences
 - One replaceable live-search adapter for permitted public-web discovery and extraction, using Olostep
-- Optional n8n workflows for scheduled refreshes and reminders
+- Optional signed n8n webhook for approved reminder delivery; scheduled workflows remain future work
 
-The app uses Streamlit, Pydantic and Python's sqlite3; Live sources additionally uses google-genai, python-dotenv and httpx. uv.lock records exact versions. The interface uses Streamlit's native navigation, responsive containers and project theme; search and model adapters are implemented; external reminder integrations remain future work.
+The app uses Streamlit, Pydantic and Python's sqlite3; Live sources additionally uses google-genai, python-dotenv and httpx; document import uses pypdf, python-docx, pypdfium2 and pytesseract. uv.lock records exact versions. The interface uses Streamlit's native navigation, responsive containers and project theme. Local document/email review, `.ics` download and optional signed n8n delivery are implemented; Gmail OAuth, Google Calendar writes and Crustdata remain future work.
 
 ## Next milestone
 
-Add reminder proposals with exact-payload approval, idempotency and changed-deadline recovery. External actions must remain optional and disabled until explicitly approved.
+After the hackathon, add Gmail incremental sync and Google Calendar writes behind the documented least-privilege scopes, keeping every import and event approval-gated. The planning constraints are in [docs/google-oauth.md](docs/google-oauth.md). Add changed-deadline recovery for approved reminders and a durable scheduler only after the local approval and idempotency paths are verified.
 
 The fixture catalog refresh stays separate from real search. There is one discovery coordinator with explicit read-only tools; extraction, profile, eligibility and ranking remain ordinary services. LangChain, LangGraph and ADK are not required.
 

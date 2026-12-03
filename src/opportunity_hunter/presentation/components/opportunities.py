@@ -66,6 +66,8 @@ def render_cards(
             )
             st.subheader(opportunity.title, anchor=False)
             st.caption(f"{opportunity.provider} · {opportunity.participation_mode.value.capitalize()}")
+            if opportunity.source.kind.value == "email":
+                st.badge("Imported from email", color="orange")
             with st.container(horizontal=True):
                 eligibility_badge(match)
                 st.badge(
@@ -74,6 +76,12 @@ def render_cards(
                 st.badge(
                     f"{match.fit.total} / 100 fit" if match.fit else "Not ranked",
                     color="blue" if match.fit else "gray",
+                )
+            if match.preferences is not None and match.preferences.has_checks:
+                st.caption(
+                    f"Preference guidance: {match.preferences.aligned_count} aligned · "
+                    f"{match.preferences.not_aligned_count} not aligned · "
+                    f"{match.preferences.unknown_count} unknown. Not eligibility."
                 )
             deadline = opportunity.primary_deadline
             st.caption(
@@ -131,6 +139,27 @@ def render_detail(match: OpportunityMatch, store: WebStore, *, origin: str) -> N
             ],
             alt="Fit score components, weights and evidence-based explanations",
         )
+    st.subheader("Preference guidance", anchor=False)
+    st.caption(
+        "Your special notes are compared here separately from eligibility. "
+        "A mismatch never disqualifies you; Unknown means the listing does not state the detail."
+    )
+    if match.preferences is None or not match.preferences.has_checks:
+        st.info("No special notes are saved, or none of them has a comparable opportunity detail.")
+    else:
+        st.markdown(match.preferences.summary)
+        st.table(
+            [
+                {
+                    "Preference": item.label,
+                    "Your note": item.preference,
+                    "Listing says": item.opportunity_value or "Unknown",
+                    "Guidance": item.explanation,
+                }
+                for item in match.preferences.checks
+            ],
+            alt="Preference guidance, separate from eligibility, with unknown values shown explicitly",
+        )
     st.subheader("Eligibility evidence", anchor=False)
     st.markdown(evaluation.summary)
     if not evaluation.results and not opportunity.unresolved_requirements:
@@ -176,9 +205,19 @@ def render_detail(match: OpportunityMatch, store: WebStore, *, origin: str) -> N
     if opportunity.event_starts_at:
         st.caption(f"Event starts: {format_datetime(opportunity.event_starts_at)}")
     st.caption(f"Location: {opportunity.location or 'Not specified'}")
+    st.caption(f"Communication load: {opportunity.communication_load.value}")
+    if opportunity.import_note:
+        st.info(opportunity.import_note)
     st.subheader("Source record", anchor=False)
     st.caption(f"Retrieved: {format_datetime(opportunity.source.retrieved_at)}")
-    if opportunity.is_synthetic:
+    if opportunity.source.kind.value == "email":
+        st.caption(f"Imported from email: {opportunity.source.label or 'subject unavailable'}")
+        st.warning(
+            "The stored excerpt is the reviewed email, not the official page. "
+            "Open the link and verify requirements and dates before applying."
+        )
+        st.link_button("Open linked official source", opportunity.source.url)
+    elif opportunity.is_synthetic:
         st.caption("This is a fixture snapshot. The example.org URL is a placeholder.")
         st.text(opportunity.source.url)
     else:

@@ -1,0 +1,171 @@
+"""Browser workflows for email review and approval-gated reminders."""
+
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from streamlit.testing.v1 import AppTest
+
+from tests.support import FIXTURE_PATH, PROJECT_ROOT
+
+BODY = """The Example Foundation scholarship supports public-interest technology students.
+
+Applicants must be currently enrolled students.
+Application deadline: 2026-12-15T23:59:00+05:30
+Apply at https://example.org/email-scholarship
+"""
+
+
+class ReviewedWorkflowUITests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        environment = patch.dict("os.environ", {
+            "OPPORTUNITY_HUNTER_DB": str(Path(self.directory.name) / "ui.db"),
+            "OPPORTUNITY_HUNTER_FIXTURES": str(FIXTURE_PATH),
+            "N8N_WEBHOOK_URL": "",
+            "N8N_WEBHOOK_SECRET": "",
+        })
+        environment.start()
+        self.addCleanup(environment.stop)
+        self.app = AppTest.from_file(PROJECT_ROOT / "streamlit_app.py", default_timeout=20).run()
+        self.assertFalse(self.app.exception)
+
+    def test_paste_email_review_import_and_visible_activity(self) -> None:
+        self.app.switch_page("app_pages/email_import.py").run()
+        self.assertFalse(self.app.exception)
+        self.app.text_input(key="email_paste_subject").set_value(
+            "Example Foundation scholarship",
+        )
+        self.app.text_input(key="email_paste_sender").set_value(
+            "Example Foundation <grants@example.org>",
+        )
+        self.app.text_input(key="email_paste_received").set_value(
+            "2026-11-30T10:00:00+05:30",
+        )
+        self.app.text_area(key="email_paste_body").set_value(BODY)
+        self.app.button(key="email_paste_submit").click().run()
+        self.assertFalse(self.app.exception)
+        self.assertTrue(any("Email details to review" in item.value for item in self.app.subheader))
+        self.assertTrue(any("Applicants must be currently enrolled students." in item.value for item in self.app.text))
+
+        confirm_key = next(
+            item.key for item in self.app.checkbox if item.key and item.key.startswith("email_confirm_")
+        )
+        import_key = next(
+            item.key for item in self.app.button
+            if item.key and item.key.startswith("email_import_")
+        )
+        self.app.checkbox(key=confirm_key).check().run()
+        self.app.button(key=import_key).click().run()
+        self.assertFalse(self.app.exception)
+        self.assertTrue(any(
+            "Reviewed email imported into Discover" in item.value for item in self.app.success
+        ))
+
+        self.app.switch_page("app_pages/discover.py").run()
+        self.assertFalse(self.app.exception)
+        self.assertTrue(any(
+            "Example Foundation scholarship" in item.value for item in self.app.subheader
+        ))
+        self.app.switch_page("app_pages/activity.py").run()
+        self.assertTrue(any("Email opportunity imported" in item.value for item in self.app.markdown))
+
+    def test_document_extraction_requires_confirmation_before_saving(self) -> None:
+        self.app.switch_page("app_pages/documents.py").run()
+        self.assertFalse(self.app.exception)
+        self.app.file_uploader(key="document_upload").upload(
+            "resume.txt",
+            (
+                "Country: India\n"
+                "Skills: Python, SQL\n"
+                "Education: Bachelor of Technology\n"
+                "Field of study: Computer Science\n"
+                "Graduation: Expected 2027\n"
+                "Work authorization: India\n"
+                "Currently a student.\n"
+            ).encode("utf-8"),
+            "text/plain",
+        ).run()
+        self.app.button(key="document_extract").click().run()
+        self.assertFalse(self.app.exception)
+        self.assertTrue(any(
+            "Document read. Review the supporting quotes" in item.value
+            for item in self.app.success
+        ))
+        self.assertTrue(any("Country: India" in item.value for item in self.app.text))
+        self.assertFalse(self.app.checkbox(key="document_confirm").value)
+        self.app.checkbox(key="document_confirm").check().run()
+        self.app.button(key="document_save").click().run()
+        self.assertFalse(self.app.exception)
+        self.assertTrue(any(
+            "Saved document evidence in profile version" in item.value
+            for item in self.app.success
+        ))
+
+    def test_special_notes_become_confirmed_preferences_separate_from_eligibility(self) -> None:
+        self.app.switch_page("app_pages/preferences.py").run()
+        self.assertFalse(self.app.exception)
+        self.app.text_area(key="preference_notes").set_value(
+            "Jobs first. Remote preferred. 14-21 hours per week. Lower meeting load.",
+        )
+        self.app.button(key="preference_parse").click().run()
+        self.assertFalse(self.app.exception)
+        self.assertFalse(self.app.checkbox(key="pref_confirm").value)
+        self.assertEqual(
+            list(self.app.multiselect(key="pref_priority_widget").value), ["job"],
+        )
+        self.assertEqual(self.app.selectbox(key="pref_mode_widget").value, "remote")
+        self.assertEqual(self.app.number_input(key="pref_min_widget").value, 14)
+        self.assertEqual(self.app.number_input(key="pref_max_widget").value, 21)
+
+        self.app.checkbox(key="pref_confirm").check().run()
+        self.app.button(key="pref_save").click().run()
+        self.assertFalse(self.app.exception)
+        self.assertTrue(any(
+            "Preference version 1 saved" in item.value for item in self.app.success
+        ))
+        self.assertTrue(any(
+            "Saved preference guidance" in item.value for item in self.app.subheader
+        ))
+
+        self.app.switch_page("app_pages/discover.py").run()
+        self.assertFalse(self.app.exception)
+        self.assertTrue(any(
+            "Preference guidance:" in item.value for item in self.app.caption
+        ))
+        self.assertTrue(any(
+            "Not eligibility" in item.value for item in self.app.caption
+        ))
+
+    def test_reminder_is_local_until_explicit_approval(self) -> None:
+        self.app.multiselect(key="discover_categories").set_value(["internship"]).run()
+        self.app.button(key="discover_save_internship-eligible").click().run()
+        self.app.switch_page("app_pages/saved.py").run()
+        self.app.button(key="saved_start_internship-eligible").click().run()
+        self.app.switch_page("app_pages/applications.py").run()
+        propose_key = next(
+            item.key for item in self.app.button
+            if item.key and item.key.startswith("application_propose_")
+        )
+        self.app.button(key=propose_key).click().run()
+        self.assertFalse(self.app.exception)
+        self.assertTrue(any("Reminder proposal prepared" in item.value for item in self.app.success))
+        send_key = next(
+            item.key for item in self.app.checkbox
+            if item.key and item.key.startswith("reminder_send_")
+        )
+        self.assertTrue(self.app.checkbox(key=send_key).disabled)
+        approve_key = next(
+            item.key for item in self.app.button
+            if item.key and item.key.startswith("reminder_approve_")
+        )
+        self.app.button(key=approve_key).click().run()
+        self.assertFalse(self.app.exception)
+        self.assertTrue(any(
+            "Reminder approved locally. Nothing was sent externally." in item.value
+            for item in self.app.success
+        ))
+        self.app.switch_page("app_pages/activity.py").run()
+        self.assertTrue(any("Reminder approved locally" in item.value for item in self.app.markdown))

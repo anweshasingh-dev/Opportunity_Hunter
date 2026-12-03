@@ -1,6 +1,7 @@
 """Small deterministic rule vocabulary; unsupported source wording stays unresolved."""
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
@@ -103,11 +104,25 @@ def _deadline(quote: str, index: int) -> OpportunityDeadline | None:
         return None
 
 
-def normalize_extraction(item: ExtractedOpportunity, source_url: str) -> NormalizedFields:
+def parse_deadline_quote(quote: str, index: int = 0) -> OpportunityDeadline | None:
+    """Expose the same strict date vocabulary used by reviewed imports."""
+    return _deadline(quote, index)
+
+
+def is_rolling_quote(quote: str) -> bool:
+    return bool(re.fullmatch(
+        r"Applications are accepted on a rolling basis\.?", " ".join(quote.split()),
+        re.IGNORECASE,
+    ))
+
+
+def normalize_quotes(
+    requirements: Sequence[str], deadlines: Sequence[str], source_url: str,
+) -> NormalizedFields:
     criteria: list[EligibilityCriterion] = []
     unresolved_rules: list[str] = []
     open_quotes: list[str] = []
-    for index, quote in enumerate(item.requirements):
+    for index, quote in enumerate(requirements):
         text = " ".join(quote.split())
         if re.fullmatch(r"(?:Open to all applicants|Anyone may apply)\.?", text, re.IGNORECASE):
             open_quotes.append(quote)
@@ -124,26 +139,28 @@ def normalize_extraction(item: ExtractedOpportunity, source_url: str) -> Normali
         ))
     if open_quotes and (criteria or unresolved_rules):
         unresolved_rules.extend(open_quotes)
-    deadlines: list[OpportunityDeadline] = []
+    parsed_deadlines: list[OpportunityDeadline] = []
     unresolved_dates: list[str] = []
     rolling_quotes: list[str] = []
-    for index, quote in enumerate(item.deadlines):
-        if re.fullmatch(
-            r"Applications are accepted on a rolling basis\.?", " ".join(quote.split()), re.IGNORECASE,
-        ):
+    for index, quote in enumerate(deadlines):
+        if is_rolling_quote(quote):
             rolling_quotes.append(quote)
             continue
         deadline = _deadline(quote, index)
         if deadline is None:
             unresolved_dates.append(quote)
         else:
-            deadlines.append(deadline)
-    conflicting = len({item.kind for item in deadlines}) != len(deadlines)
-    if conflicting or (rolling_quotes and (deadlines or unresolved_dates)):
-        unresolved_dates = list(item.deadlines)
+            parsed_deadlines.append(deadline)
+    conflicting = len({item.kind for item in parsed_deadlines}) != len(parsed_deadlines)
+    if conflicting or (rolling_quotes and (parsed_deadlines or unresolved_dates)):
+        unresolved_dates = list(deadlines)
     return NormalizedFields(
         criteria=tuple(criteria), unresolved_requirements=tuple(unresolved_rules),
-        deadlines=tuple(deadlines), unresolved_deadlines=tuple(unresolved_dates),
-        rolling=bool(rolling_quotes) and not deadlines and not unresolved_dates,
+        deadlines=tuple(parsed_deadlines), unresolved_deadlines=tuple(unresolved_dates),
+        rolling=bool(rolling_quotes) and not parsed_deadlines and not unresolved_dates,
         open_to_all=bool(open_quotes) and not criteria and not unresolved_rules,
     )
+
+
+def normalize_extraction(item: ExtractedOpportunity, source_url: str) -> NormalizedFields:
+    return normalize_quotes(item.requirements, item.deadlines, source_url)

@@ -1,6 +1,6 @@
 # Setup
 
-The offline web interface runs locally with synthetic data and requires no API key. Find opportunities adds bounded live discovery and a persistent review queue; Live sources offers manual extraction from approved seed pages.
+The offline web interface runs locally with synthetic data and requires no API key. Find opportunities adds bounded live discovery and a persistent review queue; Live sources offers manual extraction from approved seed pages. Documents, Preferences and Email import add reviewed local ingestion; Applications adds a downloadable `.ics` file and approval-gated reminders with optional signed n8n delivery. Gmail OAuth and Google Calendar writes are not implemented.
 
 ## Local prerequisites
 
@@ -19,7 +19,7 @@ uv sync --locked
 uv run streamlit run streamlit_app.py
 ~~~
 
-Open the URL shown in the terminal. Discover, Profile, Saved and Activity use a local demo database at data/web_demo.db.
+Open the URL shown in the terminal. Discover, Profile, Documents, Preferences, Email import, Saved, Applications and Activity use a local demo database at data/web_demo.db.
 
 For the CLI and tests:
 
@@ -72,9 +72,36 @@ The four live categories are internships, jobs, research conferences and learnin
 
 Limits: four search calls, four results per query, 90 seconds checked between calls, bounded HTTP timeouts and no automatic retries. The model reservation is an estimate, not a provider billing cap. Activity shows queries, selected URLs, source hashes, fallback decisions, failures and usage. See docs/evaluations/live-discovery.md for verification.
 
+## Documents, preferences and email import
+
+Documents accepts `.txt`, `.md`, `.pdf`, `.docx`, `.png`, `.jpg`, `.jpeg`, `.tif` or `.tiff`, up to 10 MB. PDFs are limited to 20 pages and extracted text to 200,000 bytes. Text files, Markdown, DOCX and PDF text layers are parsed directly. Scanned PDF pages and images use Tesseract through `pytesseract`; install the system binary first, for example:
+
+~~~powershell
+brew install tesseract
+~~~
+
+Without Tesseract, OCR-dependent uploads fail with a visible message. They are not silently treated as empty or successful. Each proposed profile field is a literal quote from a page and requires explicit confirmation; the original file is not stored. Upload only synthetic or non-sensitive documents while testing.
+
+Preferences parses narrow special-note phrasing (category priority, remote/onsite/hybrid mode, weekly hours and meeting load) into an editable draft. Confirm it to save. Preference alignment is displayed separately from eligibility and never creates a hard failure. Unstated opportunity details remain Unknown.
+
+Email import accepts one pasted message or one `.eml` file up to 5 MB. Attachments are ignored. The app quotes the exact subject/body/link text, proposes fields, and requires category selection and review confirmation before import. The linked official page is the duplicate identity; re-importing the same review is idempotent. No mailbox is connected. Gmail OAuth remains future work; see [docs/google-oauth.md](docs/google-oauth.md).
+
+## Calendar files and stored reminders
+
+Applications offers a downloadable `.ics` file for a reviewed fixed primary deadline. It is download-only and does not create an event in Google Calendar. The stable UID is derived from the opportunity and deadline; rolling or unknown deadlines are rejected.
+
+**Prepare reminder proposal** creates a local message from the current checklist and deadline. Review the exact subject, message, payload hash and idempotency key, then approve or deny. Approval alone never sends. To enable optional n8n delivery, set:
+
+~~~dotenv
+N8N_WEBHOOK_URL=https://your-n8n.example.com/webhook/opportunity-reminder
+N8N_WEBHOOK_SECRET=a-long-random-shared-secret
+~~~
+
+HTTPS is required except for localhost. Then approval shows a separate opt-in checkbox. The app sends one signed POST with no redirects or automatic retries; any 2xx means n8n accepted the payload, not that a person received a message. Failures keep the local approval and expose one manual retry. The signature header, receiver example and idempotency rules are in [docs/n8n-reminders.md](docs/n8n-reminders.md). Without these values, reminders remain local.
+
 Set the sidebar scenario date to today when reviewing live opportunities; the initial date remains fixed for repeatable synthetic scenarios. Importing the same reviewed preview again is idempotent. A refreshed source can create a new immutable snapshot without duplicating the listing, and an older preview cannot replace a newer source.
 
-The original CLI does not load .env. n8n, Google OAuth and Crustdata integrations remain pending; their keys are not required for discovery. Secret values are never shown in the interface or errors.
+The original CLI does not load .env. Google OAuth, Google Calendar writes and Crustdata integrations remain pending; their keys are not required for discovery, documents, email import or reminders. Secret values are never shown in the interface or errors.
 
 ## Service-account checklist
 
@@ -89,20 +116,22 @@ The original CLI does not load .env. n8n, Google OAuth and Crustdata integration
 
 The implemented adapter calls POST /v1/searches for candidate links. OfficialPageReader fetches approved pages directly; Gemini extracts the fields. Save the generated query, official URL, retrieval time, content hash and extracted fields. Cap queries, results, pages, time and credits. Never bypass logins, paywalls, access controls or site terms. Keep the adapter replaceable and preserve fixture fallback.
 
-### n8n — useful after the core flow works
+### n8n — optional approved reminder delivery
 
-Use n8n Cloud for scheduled refresh jobs, reminder workflows or approved Gmail/Calendar actions. Keep it behind an adapter so the product still works after the promotional month. The hackathon offer is limited to a new n8n Cloud subscription and must be redeemed by 9 December 2026.
+The implemented adapter sends one signed HTTPS POST for a locally approved reminder proposal. Use n8n Cloud or a self-hosted instance, protect the webhook with a long random shared secret, verify the signature and timestamp before any side effect, and store the `Idempotency-Key` so a duplicate delivery does not repeat the action. Keep the workflow behind an adapter so the product still works without it. The hackathon offer is limited to a new n8n Cloud subscription and must be redeemed by 9 December 2026. See [docs/n8n-reminders.md](docs/n8n-reminders.md).
 
 ### Crustdata — future company/job enrichment
 
 Job and internship categories are already supported by the data model. A future discovery adapter may use company/job enrichment; it does not replace official listings or eligibility sources. The participant credits shown in the dashboard are valid until the hackathon submission deadline.
 
-### Google OAuth — optional stretch goal
+### Google OAuth — future integration
 
-- Request the least Gmail and Calendar scopes possible.
-- Draft before sending.
-- Require approval for every external write.
+- Gmail mailbox import and Google Calendar writes are not implemented.
+- The shipped flows are pasted/`.eml` email review and a downloadable `.ics` file.
+- Request the least Gmail and Calendar scopes possible when these are built.
+- Draft before sending, and require approval for every external write.
 - Store tokens securely and provide revocation/deletion.
+- Follow the verification, CASA, incremental-sync and stable-event-ID requirements in [docs/google-oauth.md](docs/google-oauth.md).
 
 ## Demo data
 
