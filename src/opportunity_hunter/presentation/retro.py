@@ -12,7 +12,14 @@ def inject_retro_style() -> None:
     st.html("""<style>
 @import url('https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&display=swap');
 /* Styling only: the visual artwork is stored as licensed files under assets/. */
-:root { --retro-ink: #1B1B1B; --retro-paper: #FFFDF4; --retro-yellow: #FFC72C; }
+:root {
+  --retro-ink: #1B1B1B;
+  --retro-paper: #FFFDF4;
+  --retro-yellow: #FFC72C;
+  --retro-secondary: #CFE7E1;
+  --retro-secondary-hover: #B8D9D1;
+  --retro-secondary-ink: #173C49;
+}
 h1, h2, h3 { letter-spacing: -0.035em; }
 h1 { line-height: 1.06 !important; }
 p { line-height: 1.5; }
@@ -123,11 +130,13 @@ p { line-height: 1.5; }
 [class*="st-key-retro_card_"] button[data-testid="stBaseButton-primary"] *,
 [class*="st-key-retro_card_"] button[data-testid="stBaseButton-primaryFormSubmit"] * { color: var(--retro-ink) !important; }
 [class*="st-key-retro_card_"] button[data-testid="stBaseButton-secondary"] {
-  background: var(--retro-paper);
-  color: var(--retro-ink);
+  background: var(--retro-secondary);
+  color: var(--retro-secondary-ink);
   box-shadow: 2px 2px 0 var(--retro-ink);
 }
-[class*="st-key-retro_card_"] button[data-testid="stBaseButton-secondary"]:hover { background: #FFF0CF; }
+[class*="st-key-retro_card_"] button[data-testid="stBaseButton-secondary"]:hover {
+  background: var(--retro-secondary-hover);
+}
 [class*="st-key-retro_card_"] button:focus-visible { outline: 3px solid #A05A1A; outline-offset: 3px; }
 .st-key-retro_note {
   border-left: 5px solid var(--retro-yellow);
@@ -150,6 +159,40 @@ button[data-testid="stBaseButton-primary"]:hover,
 button[data-testid="stBaseButton-primaryFormSubmit"]:hover { background: #FFD95D !important; transform: translate(-1px,-1px); box-shadow: 4px 4px 0 var(--retro-ink); }
 button[data-testid="stBaseButton-primary"]:active,
 button[data-testid="stBaseButton-primaryFormSubmit"]:active { transform: translate(2px,2px); box-shadow: 1px 1px 0 var(--retro-ink); }
+button[data-testid="stBaseButton-secondary"],
+button[data-testid="stBaseButton-secondaryFormSubmit"],
+a[data-testid="stBaseLinkButton-secondary"] {
+  background: var(--retro-secondary) !important;
+  border-color: var(--retro-ink) !important;
+  color: var(--retro-secondary-ink) !important;
+  box-shadow: 2px 2px 0 var(--retro-ink);
+  font-weight: 700;
+  transition: transform .14s ease, box-shadow .14s ease, background-color .14s ease;
+}
+button[data-testid="stBaseButton-secondary"] *,
+button[data-testid="stBaseButton-secondaryFormSubmit"] *,
+a[data-testid="stBaseLinkButton-secondary"] * {
+  color: var(--retro-secondary-ink) !important;
+}
+button[data-testid="stBaseButton-secondary"]:not(:disabled):hover,
+button[data-testid="stBaseButton-secondaryFormSubmit"]:not(:disabled):hover,
+a[data-testid="stBaseLinkButton-secondary"]:hover {
+  background: var(--retro-secondary-hover) !important;
+  transform: translate(-1px,-1px);
+  box-shadow: 3px 3px 0 var(--retro-ink);
+}
+button[data-testid="stBaseButton-secondary"]:not(:disabled):active,
+button[data-testid="stBaseButton-secondaryFormSubmit"]:not(:disabled):active,
+a[data-testid="stBaseLinkButton-secondary"]:active {
+  transform: translate(1px,1px);
+  box-shadow: 1px 1px 0 var(--retro-ink);
+}
+button[data-testid="stBaseButton-secondary"]:disabled,
+button[data-testid="stBaseButton-secondaryFormSubmit"]:disabled {
+  background: #E6ECE9 !important;
+  color: #696F6C !important;
+  box-shadow: none;
+}
 @media (max-width: 700px) {
   .st-key-retro_hero, .st-key-retro_discover_hero {
     box-shadow: 3px 3px 0 var(--retro-ink); padding: 1rem;
