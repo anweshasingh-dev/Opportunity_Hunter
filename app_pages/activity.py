@@ -7,9 +7,8 @@ from opportunity_hunter.presentation.state import current_store, scenario_time
 from opportunity_hunter.presentation.view_models.catalog import format_datetime
 
 workspace = current_store().load(as_of=scenario_time())
-st.caption("A CLEAR RECORD")
-st.title("Your activity", anchor=False)
-st.caption("Profile edits, bookmarks, application checklists and checks are saved here. Browsing does not add history.")
+st.title("Activity", anchor=False)
+st.caption("Persisted profile edits, bookmarks, application checklists, and discovery runs.")
 render_agent_runs(workspace.agent_runs)
 st.subheader("Local activity", anchor=False)
 if not workspace.activity:

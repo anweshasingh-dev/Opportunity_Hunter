@@ -8,6 +8,7 @@ from opportunity_hunter.application.ports import ActivityRepository, ProfileRepo
 from opportunity_hunter.domain.models.activity import ActivityEvent, ActivityKind
 from opportunity_hunter.domain.models.common import aware_datetime
 from opportunity_hunter.domain.models.document import (
+    DocumentBundleConfirmation,
     DocumentFieldConfirmation,
     DocumentText,
     quote_supported,
@@ -73,12 +74,47 @@ class ProfileService:
         as_of: datetime, now: datetime,
     ) -> UserProfile:
         """Persist only the user's explicit, quote-supported document choices."""
+        if not confirmations:
+            raise ValueError("Select at least one extracted field to save.")
+        bundle_confirmations = tuple(
+            DocumentBundleConfirmation(
+                file_name=document.file_name,
+                content_hash=document.content_hash,
+                field=item.field,
+                value=item.value,
+                quote=item.quote,
+                page_number=item.page_number,
+            )
+            for item in confirmations
+        )
+        return self.apply_document_bundle(
+            profile_id,
+            expected_version=expected_version,
+            documents=(document,),
+            confirmations=bundle_confirmations,
+            confirmed=confirmed,
+            as_of=as_of,
+            now=now,
+        )
+
+    def apply_document_bundle(
+        self, profile_id: str, *, expected_version: int,
+        documents: tuple[DocumentText, ...],
+        confirmations: tuple[DocumentBundleConfirmation, ...] = (),
+        display_name: str | None = None,
+        goals: tuple[str, ...] | None = None,
+        confirmed: bool, as_of: datetime, now: datetime,
+    ) -> UserProfile:
+        """Persist reviewed display name, goals and quote-supported facts from uploaded documents."""
         aware_datetime(as_of)
         aware_datetime(now)
         if not confirmed:
             raise ValueError("Confirm the selected document fields before saving them.")
-        if not confirmations:
-            raise ValueError("Select at least one extracted field to save.")
+        if not documents:
+            raise ValueError("At least one extracted document is required.")
+        if len({item.field for item in confirmations}) != len(confirmations):
+            raise ValueError("each document field may be saved only once")
+
         current = self.profiles.get(profile_id)
         if current is None:
             raise LookupError(f"Profile not found: {profile_id}")
@@ -86,11 +122,15 @@ class ProfileService:
             raise ValueError(
                 "This profile changed in another session. Reload it before saving document fields."
             )
-        if len({item.field for item in confirmations}) != len(confirmations):
-            raise ValueError("each document field may be saved only once")
+
+        by_doc = {(doc.file_name, doc.content_hash): doc for doc in documents}
         facts = {fact.field: fact for fact in current.facts}
         changed = False
+
         for confirmation in confirmations:
+            document = by_doc.get((confirmation.file_name, confirmation.content_hash))
+            if document is None:
+                raise ValueError(f"Missing extracted source for {confirmation.field.value}.")
             page = document.page_for(confirmation.page_number)
             if page is None or not quote_supported(confirmation.quote, page.text):
                 raise ValueError(
@@ -122,9 +162,15 @@ class ProfileService:
                 verification=VerificationState.VERIFIED, verified_at=as_of,
             )
             changed = True
+
+        next_name = display_name.strip() if display_name and display_name.strip() else current.display_name
+        next_goals = goals if goals is not None else current.goals
+        if next_name != current.display_name or next_goals != current.goals:
+            changed = True
+
         candidate = UserProfile(
-            id=current.id, display_name=current.display_name, version=current.version,
-            is_synthetic=current.is_synthetic, goals=current.goals,
+            id=current.id, display_name=next_name, version=current.version,
+            is_synthetic=current.is_synthetic, goals=next_goals,
             facts=tuple(facts.values()),
         )
         if not changed or candidate == current:
@@ -133,12 +179,13 @@ class ProfileService:
             {**candidate.model_dump(), "version": current.version + 1}
         )
         self.profiles.save(updated)
+        file_names = ", ".join(dict.fromkeys(doc.file_name for doc in documents))
         self.activity.save(ActivityEvent(
             id=str(uuid4()), profile_id=profile_id,
             kind=ActivityKind.PROFILE_DOCUMENT_IMPORTED,
             title="Profile updated from document",
             description=(
-                f"Saved profile version {updated.version} from {document.file_name}; "
+                f"Saved profile version {updated.version} from {file_names}; "
                 f"{len(confirmations)} reviewed field(s) were explicitly confirmed. "
                 "The uploaded file was not stored."
             ),

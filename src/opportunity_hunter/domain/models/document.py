@@ -7,6 +7,8 @@ from typing import Self
 from pydantic import Field, field_validator, model_validator
 
 from opportunity_hunter.domain.models.common import DomainModel, Identifier, NonEmptyText, aware_datetime
+from opportunity_hunter.domain.models.opportunity import CommunicationLoad, OpportunityType
+from opportunity_hunter.domain.models.preferences import WorkModePreference
 from opportunity_hunter.domain.models.profile import (
     FactValue,
     ProfileField,
@@ -120,6 +122,97 @@ class DocumentFieldConfirmation(DomainModel):
     @model_validator(mode="after")
     def validate_value(self) -> Self:
         validate_fact_value(self.field, self.value)
+        return self
+
+
+class DocumentFieldProposal(DomainModel):
+    """A quote-supported profile field proposal tied to a specific uploaded document."""
+
+    file_name: NonEmptyText
+    content_hash: NonEmptyText
+    field: ProfileField
+    proposed_value: FactValue
+    quote: NonEmptyText
+    page_number: int = Field(ge=1, strict=True)
+    method: NonEmptyText
+
+    @model_validator(mode="after")
+    def validate_value(self) -> Self:
+        validate_fact_value(self.field, self.proposed_value)
+        return self
+
+
+class DocumentBundleConfirmation(DomainModel):
+    """User-reviewed value and source reference from a multi-document batch."""
+
+    file_name: NonEmptyText
+    content_hash: NonEmptyText
+    field: ProfileField
+    value: FactValue
+    quote: NonEmptyText
+    page_number: int = Field(ge=1, strict=True)
+
+    @model_validator(mode="after")
+    def validate_value(self) -> Self:
+        validate_fact_value(self.field, self.value)
+        return self
+
+
+class ProposedPreferenceDraft(DomainModel):
+    """Editable preference suggestion extracted from documents; not saved until confirmed."""
+
+    raw_notes: NonEmptyText
+    priority_categories: tuple[OpportunityType, ...] = ()
+    work_mode: WorkModePreference = WorkModePreference.UNKNOWN
+    min_hours_per_week: int | None = Field(default=None, ge=1, le=168, strict=True)
+    max_hours_per_week: int | None = Field(default=None, ge=1, le=168, strict=True)
+    meeting_load: CommunicationLoad = CommunicationLoad.UNSPECIFIED
+    evidence_quotes: tuple[NonEmptyText, ...] = ()
+    method: NonEmptyText
+
+    @model_validator(mode="after")
+    def validate_preferences(self) -> Self:
+        if len(set(self.priority_categories)) != len(self.priority_categories):
+            raise ValueError("priority categories must be unique")
+        if self.min_hours_per_week is not None and self.max_hours_per_week is not None:
+            if self.min_hours_per_week > self.max_hours_per_week:
+                raise ValueError("minimum hours cannot exceed maximum hours")
+        return self
+
+
+class DocumentProfileBundle(DomainModel):
+    """Combined, editable profile and preference proposals from one or more documents."""
+
+    documents: tuple[DocumentText, ...]
+    display_name: NonEmptyText | None = None
+    display_name_quote: NonEmptyText | None = None
+    goals: tuple[NonEmptyText, ...] = ()
+    goals_quotes: tuple[NonEmptyText, ...] = ()
+    proposals: tuple[DocumentFieldProposal, ...] = ()
+    preferences: ProposedPreferenceDraft | None = None
+    engine: NonEmptyText
+    notes: tuple[NonEmptyText, ...] = ()
+
+    @model_validator(mode="after")
+    def validate_bundle(self) -> Self:
+        if not self.documents:
+            raise ValueError("at least one extracted document is required")
+        fields = [item.field for item in self.proposals]
+        if len(set(fields)) != len(fields):
+            raise ValueError("each profile field may be proposed only once")
+        by_key = {(doc.file_name, doc.content_hash): doc for doc in self.documents}
+        for proposal in self.proposals:
+            document = by_key.get((proposal.file_name, proposal.content_hash))
+            if document is None:
+                raise ValueError("proposal must reference an uploaded document")
+            page = document.page_for(proposal.page_number)
+            if page is None:
+                raise ValueError("proposal page must exist in the referenced document")
+            if not quote_supported(proposal.quote, page.text):
+                raise ValueError(
+                    f"proposal for {proposal.field.value} is not supported by "
+                    f"{proposal.file_name} page {page.page_number}"
+                )
         return self
 
 

@@ -12,6 +12,7 @@ from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
 from opportunity_hunter.application.profiles import ProfileService
 from opportunity_hunter.domain.models.document import (
+    DocumentBundleConfirmation,
     DocumentExtraction,
     DocumentFieldConfirmation,
     DocumentPage,
@@ -19,10 +20,13 @@ from opportunity_hunter.domain.models.document import (
     ProposedProfileField,
     quote_supported,
 )
+from opportunity_hunter.domain.models.opportunity import CommunicationLoad, OpportunityType
+from opportunity_hunter.domain.models.preferences import WorkModePreference
 from opportunity_hunter.domain.models.profile import EvidenceType, ProfileField, VerificationState
 from opportunity_hunter.infrastructure.documents import (
     DocumentExtractionError,
     extract_document,
+    propose_document_bundle_deterministic,
     propose_profile_fields,
 )
 from opportunity_hunter.infrastructure.persistence.activity_repository import SQLiteActivityRepository
@@ -207,6 +211,94 @@ class DocumentExtractionTests(unittest.TestCase):
                 as_of=as_of + timedelta(minutes=1), now=as_of + timedelta(minutes=1),
             )
             self.assertEqual(unchanged.version, 2)
+
+    def test_resume_headings_without_colons_and_multi_doc_bundle(self) -> None:
+        resume_doc = extract_document(
+            file_name="resume.txt",
+            data=(
+                "Rohan Verma\n"
+                "EDUCATION\n"
+                "Bachelor of Technology in Computer Science\n"
+                "Expected 2027\n\n"
+                "SKILLS\n"
+                "Python, FastAPI, SQL\n"
+            ).encode("utf-8"),
+            media_type="text/plain",
+        )
+        notes_doc = extract_document(
+            file_name="notes.txt",
+            data=(
+                "Objective: Seeking internships first and research conferences.\n"
+                "Remote preferred. 15-20 hours per week. Lower meeting load.\n"
+            ).encode("utf-8"),
+            media_type="text/plain",
+        )
+        bundle = propose_document_bundle_deterministic((resume_doc, notes_doc))
+        self.assertEqual(bundle.display_name, "Rohan Verma")
+        self.assertIn("internships", bundle.goals)
+        fields = {item.field: item for item in bundle.proposals}
+        self.assertEqual(fields[ProfileField.EDUCATION_LEVEL].proposed_value, "undergraduate")
+        self.assertEqual(fields[ProfileField.FIELD_OF_STUDY].proposed_value, "Computer Science")
+        self.assertEqual(fields[ProfileField.SKILLS].proposed_value, ("Python", "FastAPI", "SQL"))
+        self.assertEqual(fields[ProfileField.GRADUATION_YEAR].proposed_value, 2027)
+        self.assertIsNotNone(bundle.preferences)
+        assert bundle.preferences is not None
+        self.assertEqual(bundle.preferences.priority_categories, (OpportunityType.INTERNSHIP,))
+        self.assertEqual(bundle.preferences.work_mode, WorkModePreference.REMOTE)
+        self.assertEqual(bundle.preferences.min_hours_per_week, 15)
+        self.assertEqual(bundle.preferences.max_hours_per_week, 20)
+        self.assertEqual(bundle.preferences.meeting_load, CommunicationLoad.LOW)
+
+    def test_apply_document_bundle_updates_name_goals_and_multi_doc_facts(self) -> None:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        database = Database(Path(directory.name) / "bundle.db")
+        database.initialize()
+        fixture = fixtures()
+        as_of = datetime.fromisoformat("2026-11-28T20:30:00+05:30")
+        resume_doc = extract_document(
+            file_name="resume.txt",
+            data="Rohan Verma\nSKILLS\nPython, Go\n".encode("utf-8"),
+            media_type="text/plain",
+        )
+        transcript_doc = extract_document(
+            file_name="transcript.txt",
+            data="Marks: 88%\n".encode("utf-8"),
+            media_type="text/plain",
+        )
+        bundle = propose_document_bundle_deterministic((resume_doc, transcript_doc))
+        confirmations = tuple(
+            DocumentBundleConfirmation(
+                file_name=item.file_name,
+                content_hash=item.content_hash,
+                field=item.field,
+                value=item.proposed_value,
+                quote=item.quote,
+                page_number=item.page_number,
+            )
+            for item in bundle.proposals
+        )
+        with database.transaction() as connection:
+            profiles = SQLiteProfileRepository(connection)
+            profiles.save(fixture.profile)
+            service = ProfileService(profiles, SQLiteActivityRepository(connection))
+            updated = service.apply_document_bundle(
+                fixture.profile.id,
+                expected_version=1,
+                documents=(resume_doc, transcript_doc),
+                confirmations=confirmations,
+                display_name="Rohan Verma",
+                goals=("internships", "hackathons"),
+                confirmed=True,
+                as_of=as_of,
+                now=as_of,
+            )
+            self.assertEqual(updated.display_name, "Rohan Verma")
+            self.assertEqual(updated.goals, ("internships", "hackathons"))
+            marks = updated.fact_for(ProfileField.MARKS_PERCENTAGE)
+            assert marks is not None
+            self.assertEqual(marks.value, 88.0)
+            self.assertEqual(marks.evidence_type, EvidenceType.DOCUMENT)
 
 
 class DocumentModelTests(unittest.TestCase):

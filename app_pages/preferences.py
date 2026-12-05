@@ -32,17 +32,14 @@ store = current_store()
 workspace = store.load(as_of=scenario_time())
 profile = workspace.profile
 saved = workspace.preferences
-st.caption("SPECIAL NOTES")
-st.title("Tell us what you prefer", anchor=False)
-st.caption(
-    "Turn notes such as “jobs first”, “remote preferred” or “14–21 hours per week” into "
-    "structured preferences. They guide your review but never change eligibility."
-)
-st.info(
-    "Preferences and eligibility are separate. A listing can fail a preference and still be "
-    "eligible, or match every preference and still be ineligible. Missing opportunity details "
-    "are shown as Unknown, never guessed."
-)
+st.title("Preferences", anchor=False)
+st.caption("Set your work mode, weekly hours, and priority categories. Never disqualifies you from eligibility.")
+with st.expander("How preferences work"):
+    st.markdown(
+        "- Preferences and eligibility are separate: a listing can mismatch a preference and still be eligible.\n"
+        "- Type natural notes below and click **Suggest structured preferences**, or edit the fields directly.\n"
+        "- Missing listing details appear as **Unknown** instead of being guessed."
+    )
 
 notes = st.text_area(
     "Your special notes",

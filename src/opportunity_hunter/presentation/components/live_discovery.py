@@ -19,7 +19,7 @@ from opportunity_hunter.presentation.view_models.catalog import CATEGORY_LABELS
 
 def render_live_discovery(store: WebStore) -> None:
     st.title("Find opportunities", anchor=False)
-    st.caption("Find opportunities on official sites, then review them before adding them to Discover.")
+    st.caption("Search official sites and review candidates before adding them to Discover.")
     try:
         model = LLMSettings.from_environment()
         search = DiscoverySettings.from_environment()
@@ -35,22 +35,14 @@ def render_live_discovery(store: WebStore) -> None:
     mode = st.selectbox(
         "How to search", ["web_search", "approved_sources"] if search.key_configured else
         ["approved_sources", "web_search"],
-        format_func=lambda value: "Search official sites" if value == "web_search" else "Check saved official pages",
+        format_func=lambda value: "Search official sites (Olostep)" if value == "web_search" else "Scan saved official pages",
         key="live_find_mode", persist_state="session",
+        help="Web search uses Olostep across approved domains; scanning checks the curated list directly.",
     )
     pages = st.selectbox("Maximum pages", [1, 2, 3, 4], index=2,
                          key="live_find_pages", persist_state="session")
-    if mode == "web_search":
-        st.caption("Searches only the official sites listed below.")
-        if not search.key_configured:
-            st.warning("Add OLOSTEP_API_KEY to .env for web search, or choose Approved-source scan.")
-    else:
-        st.caption("Checks a set list of official pages.")
-    st.caption(
-        f"Checks up to {pages} pages. Gemini use is capped at ${search.max_cost_usd:.2f} "
-        "per search; search service charges are separate. Your name, income, contact details "
-        "and documents are not sent."
-    )
+    if mode == "web_search" and not search.key_configured:
+        st.warning("Add OLOSTEP_API_KEY to .env for web search, or choose Scan saved official pages.")
     source_urls = {
         category: tuple(source.seed_url for source in SOURCES if source.category == category)
         for category in DISCOVERY_CATEGORIES
@@ -59,19 +51,29 @@ def render_live_discovery(store: WebStore) -> None:
     queries = plan_queries(
         workspace.profile, selected, source_urls=source_urls, as_of=datetime.now(timezone.utc),
     )
-    with st.expander("Queries and approved sources"):
+    with st.expander("Queries, approved sites, and cost limits"):
+        st.markdown(
+            f"- Checks up to **{pages} page(s)**; Gemini use capped at **${search.max_cost_usd:.2f}** per search "
+            "(search service charges separate).\n"
+            "- Your name, income, contact details, and documents are never sent.\n"
+            "- Query planning uses your verified skills/interests and selected categories."
+        )
         for query in queries:
             st.text(query.text)
             st.caption("Approved domains: " + ", ".join(query.domains))
-        st.caption("Query planning uses verified skills/interests and the selected categories.")
-        st.caption("Some seeds are programme overviews rather than individual vacancies; inspect the official page.")
     disabled = (
         not selected or not model.key_configured
         or (mode == "web_search" and not search.key_configured)
     )
     if not model.key_configured:
         st.warning("Configure LLM_API_KEY to extract candidates. Existing catalog data remains available.")
-    if st.button("Find opportunities", key="live_find_run", type="primary", disabled=disabled):
+    if st.button(
+        "Find opportunities",
+        key="live_find_run",
+        type="primary",
+        disabled=disabled,
+        help=f"Checks up to {pages} pages (Gemini cap ${search.max_cost_usd:.2f}). Profile PII is not sent.",
+    ):
         try:
             request = DiscoveryRequest(
                 categories=selected, mode=mode,

@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from streamlit.testing.v1 import AppTest
 
+from opportunity_hunter.infrastructure.config import LLMSettings
 from tests.support import FIXTURE_PATH, PROJECT_ROOT
 
 BODY = """The Example Foundation scholarship supports public-interest technology students.
@@ -29,6 +30,12 @@ class ReviewedWorkflowUITests(unittest.TestCase):
         })
         environment.start()
         self.addCleanup(environment.stop)
+        llm_patch = patch(
+            "opportunity_hunter.infrastructure.config.LLMSettings.from_environment",
+            return_value=LLMSettings(),
+        )
+        llm_patch.start()
+        self.addCleanup(llm_patch.stop)
         self.app = AppTest.from_file(PROJECT_ROOT / "streamlit_app.py", default_timeout=20).run()
         self.assertFalse(self.app.exception)
 
@@ -103,6 +110,58 @@ class ReviewedWorkflowUITests(unittest.TestCase):
             "Saved document evidence in profile version" in item.value
             for item in self.app.success
         ))
+
+    def test_multi_document_upload_generates_editable_profile_and_preferences(self) -> None:
+        self.app.switch_page("app_pages/documents.py").run()
+        self.assertFalse(self.app.exception)
+        uploader = self.app.file_uploader(key="document_upload")
+        uploader.upload(
+            "resume.txt",
+            (
+                "Meera Nair\n"
+                "Country: India\n"
+                "EDUCATION\n"
+                "Bachelor of Technology in Computer Science\n"
+                "Expected 2027\n\n"
+                "SKILLS\n"
+                "Python, FastAPI, SQL\n"
+            ).encode("utf-8"),
+            "text/plain",
+        )
+        uploader.upload(
+            "goals.txt",
+            (
+                "Objective: Seeking internships first.\n"
+                "Remote preferred. 15-20 hours per week. Lower meeting load.\n"
+            ).encode("utf-8"),
+            "text/plain",
+        ).run()
+        self.app.button(key="document_extract").click().run()
+        self.assertFalse(self.app.exception)
+        self.assertEqual(self.app.text_input(key="doc_profile_name").value, "Meera Nair")
+        self.assertTrue(self.app.checkbox(key="doc_pref_include").value)
+        self.assertEqual(self.app.selectbox(key="doc_pref_mode").value, "remote")
+
+        # User edits a generated value before saving.
+        self.app.text_input(key="doc_profile_name").set_value("Meera N. Nair").run()
+        self.app.checkbox(key="document_confirm").check().run()
+        self.app.button(key="document_save").click().run()
+        self.assertFalse(self.app.exception)
+        self.assertTrue(any(
+            "Saved document evidence in profile version" in item.value
+            for item in self.app.success
+        ))
+
+        self.app.switch_page("app_pages/profile.py").run()
+        self.assertFalse(self.app.exception)
+        self.assertEqual(self.app.text_input(key="profile_name").value, "Meera N. Nair")
+        self.assertEqual(self.app.text_input(key="profile_country").value, "India")
+
+        self.app.switch_page("app_pages/preferences.py").run()
+        self.assertFalse(self.app.exception)
+        self.assertEqual(self.app.selectbox(key="pref_mode_widget").value, "remote")
+        self.assertEqual(self.app.number_input(key="pref_min_widget").value, 15)
+        self.assertEqual(self.app.number_input(key="pref_max_widget").value, 20)
 
     def test_special_notes_become_confirmed_preferences_separate_from_eligibility(self) -> None:
         self.app.switch_page("app_pages/preferences.py").run()

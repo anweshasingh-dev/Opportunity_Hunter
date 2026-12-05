@@ -38,7 +38,13 @@ from opportunity_hunter.application.ingestion import (
     ImportDecision, ImportResult, ImportReviewError, ReviewedImportService,
 )
 from opportunity_hunter.domain.models.extraction import LivePreview
-from opportunity_hunter.domain.models.document import DocumentExtraction, DocumentFieldConfirmation, DocumentText
+from opportunity_hunter.domain.models.document import (
+    DocumentBundleConfirmation,
+    DocumentExtraction,
+    DocumentFieldConfirmation,
+    DocumentProfileBundle,
+    DocumentText,
+)
 from opportunity_hunter.domain.models.email_import import (
     EmailImportDecision,
     EmailImportResult,
@@ -478,6 +484,66 @@ class WebStore:
                 DEMO_PROFILE_ID, expected_version=expected_version, document=document,
                 confirmations=confirmations, confirmed=confirmed, as_of=as_of, now=now,
             )
+
+    @staticmethod
+    def propose_document_bundle(documents: tuple[DocumentText, ...]) -> DocumentProfileBundle:
+        from opportunity_hunter.infrastructure.document_llm import propose_document_bundle
+
+        return propose_document_bundle(documents)
+
+    def apply_document_bundle_and_preferences(
+        self,
+        *,
+        expected_profile_version: int,
+        documents: tuple[DocumentText, ...],
+        confirmations: tuple[DocumentBundleConfirmation, ...],
+        display_name: str | None,
+        goals: tuple[str, ...] | None,
+        save_preferences: bool,
+        expected_preferences_version: int,
+        raw_notes: str,
+        priority_categories: tuple[OpportunityType, ...],
+        work_mode: WorkModePreference,
+        min_hours_per_week: int | None,
+        max_hours_per_week: int | None,
+        meeting_load: CommunicationLoad,
+        confirmed: bool,
+        as_of: datetime,
+        now: datetime,
+    ) -> tuple[UserProfile, UserPreferences | None]:
+        if not confirmed:
+            raise ValueError("Confirm that you reviewed the generated details before saving.")
+        with self.database.transaction() as connection:
+            profile_repo = SQLiteProfileRepository(connection)
+            activity_repo = SQLiteActivityRepository(connection)
+            updated_profile = ProfileService(profile_repo, activity_repo).apply_document_bundle(
+                DEMO_PROFILE_ID,
+                expected_version=expected_profile_version,
+                documents=documents,
+                confirmations=confirmations,
+                display_name=display_name,
+                goals=goals,
+                confirmed=confirmed,
+                as_of=as_of,
+                now=now,
+            )
+            updated_preferences: UserPreferences | None = None
+            if save_preferences:
+                updated_preferences = PreferenceService(
+                    profile_repo, SQLitePreferenceRepository(connection), activity_repo,
+                ).save(
+                    DEMO_PROFILE_ID,
+                    expected_version=expected_preferences_version,
+                    raw_notes=raw_notes,
+                    priority_categories=priority_categories,
+                    work_mode=work_mode,
+                    min_hours_per_week=min_hours_per_week,
+                    max_hours_per_week=max_hours_per_week,
+                    meeting_load=meeting_load,
+                    confirmed=confirmed,
+                    now=now,
+                )
+            return updated_profile, updated_preferences
 
     @staticmethod
     def parse_email_file(data: bytes, *, file_name: str) -> EmailSource:

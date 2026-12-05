@@ -10,12 +10,14 @@ from opportunity_hunter.presentation.view_models.catalog import CATEGORY_LABELS
 from opportunity_hunter.presentation.components.import_review import render_import_receipt, render_import_review
 from opportunity_hunter.presentation.state import current_store
 
-st.title("Live sources", anchor=False)
-st.caption("Bring in an opportunity from an official page.")
-st.info(
-    "First, check the details we find on the page. Then choose whether to add the "
-    "opportunity to Discover. Nothing is added automatically."
-)
+st.title("Import from a page", anchor=False)
+st.caption("Check one pre-approved official page, inspect extracted rules, and add it to Discover.")
+with st.expander("How page import works"):
+    st.markdown(
+        "- Pick one pre-approved official page below and fetch its text.\n"
+        "- Gemini extracts title, description, requirements, and deadlines with verbatim quotes.\n"
+        "- Nothing is added to **Discover** until you review and confirm."
+    )
 
 try:
     settings = LLMSettings.from_environment()
@@ -33,15 +35,20 @@ selected = st.selectbox(
     format_func=lambda key: APPROVED_SOURCES[key][0], key="live_source_id",
     persist_state="session",
 )
-st.link_button("Open official page", APPROVED_SOURCES[selected][1])
-st.caption(
-    f"Each click checks one page and can use up to ${settings.max_cost_per_run:.2f} "
-    "in Gemini calls. Your profile is not sent."
-)
+with st.container(horizontal=True):
+    clicked = st.button(
+        "Fetch and extract",
+        key="live_extract",
+        type="primary",
+        disabled=not settings.key_configured,
+        help=(
+            f"Checks one page and can use up to ${settings.max_cost_per_run:.2f} in Gemini calls. "
+            "Your profile is not sent."
+        ),
+    )
+    st.link_button("Open official page", APPROVED_SOURCES[selected][1])
 
-if st.button(
-    "Fetch and extract", key="live_extract", type="primary", disabled=not settings.key_configured,
-):
+if clicked:
     try:
         with st.spinner("Fetching the official page, extracting details and checking quotes..."):
             service = build_live_service(settings)

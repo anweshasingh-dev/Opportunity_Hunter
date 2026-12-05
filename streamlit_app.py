@@ -25,32 +25,35 @@ with st.sidebar:
         with st.container(horizontal=True, wrap=False, vertical_alignment="center", gap="xsmall"):
             render_compass_animation()
             st.title("Opportunity Hunter", anchor=False)
-        st.caption("A little direction. A lot of possibility.")
+        st.caption("Evidence-backed opportunity discovery.")
     st.divider()
     st.badge("Demo workspace", color="orange")
-    st.caption("Browse demo opportunities and reviewed live imports across 9 categories.")
     st.date_input(
         "Scenario date", key="scenario_date",
         help="Eligibility and deadlines use 20:30 IST on this date. Activity uses actual action times.",
     )
-    st.caption("Internships · Jobs · Research · Learning · Funding · Challenges")
-    st.divider()
-    st.caption("Your changes are saved locally. Search and review official listings through Find opportunities.")
+    with st.expander("About this demo"):
+        st.markdown(
+            "- Covers 9 categories: internships, jobs, research conferences, learning, "
+            "scholarships, hackathons, fellowships, grants, and competitions.\n"
+            "- All changes save locally in SQLite.\n"
+            "- Use **Find opportunities** or **Import from a page** to bring in live official listings."
+        )
 
 page = st.navigation(
     [
         st.Page("app_pages/discover.py", title="Discover", default=True,
                 help="Browse categories and inspect evidence-backed eligibility."),
         st.Page("app_pages/find_opportunities.py", title="Find opportunities",
-                help="Run bounded live discovery and review candidates before importing."),
-        st.Page("app_pages/live_sources.py", title="Live sources",
-                help="Extract an approved official page, review rules and dates, and import it into Discover."),
+                help="Search official sites or scan curated pages and review candidates."),
+        st.Page("app_pages/live_sources.py", title="Import from a page",
+                help="Check one pre-approved official page, inspect extracted details, and import it."),
         st.Page("app_pages/profile.py", title="Profile",
-                help="Edit the synthetic profile and verify the facts used in eligibility checks."),
+                help="Edit your profile and verify facts used in eligibility checks."),
         st.Page("app_pages/documents.py", title="Documents",
-                help="Extract quote-backed profile facts from a resume, transcript or other document."),
+                help="Upload a resume or documents to generate editable profile facts and preferences."),
         st.Page("app_pages/preferences.py", title="Preferences",
-                help="Turn special notes into confirmed preferences that never change eligibility."),
+                help="Manage soft preferences (work mode, hours, priorities) without affecting eligibility."),
         st.Page("app_pages/email_import.py", title="Email import",
                 help="Review a pasted email or .eml file before adding its opportunity to Discover."),
         st.Page("app_pages/saved.py", title="Saved",

@@ -16,12 +16,18 @@ from typing import Protocol
 
 from opportunity_hunter.domain.models.document import (
     DocumentExtraction,
+    DocumentFieldProposal,
     DocumentPage,
+    DocumentProfileBundle,
     DocumentText,
+    ProposedPreferenceDraft,
     ProposedProfileField,
     quote_supported,
 )
+from opportunity_hunter.domain.models.opportunity import CommunicationLoad, OpportunityType
+from opportunity_hunter.domain.models.preferences import WorkModePreference
 from opportunity_hunter.domain.models.profile import FactValue, ProfileField
+from opportunity_hunter.domain.services.preferences import CATEGORY_TERMS, PreferenceParser
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 MAX_PDF_PAGES = 20
@@ -260,6 +266,136 @@ def propose_profile_fields(document: DocumentText) -> DocumentExtraction:
     return DocumentExtraction(document=document, proposals=tuple(proposals))
 
 
+def propose_document_bundle_deterministic(
+    documents: tuple[DocumentText, ...],
+) -> DocumentProfileBundle:
+    """Combine deterministic, quote-supported profile and preference hints across documents."""
+    if not documents:
+        raise DocumentExtractionError("Upload at least one readable document first.")
+    proposals: list[DocumentFieldProposal] = []
+    seen_fields: set[ProfileField] = set()
+    for document in documents:
+        extraction = propose_profile_fields(document)
+        for proposal in extraction.proposals:
+            if proposal.field in seen_fields:
+                continue
+            seen_fields.add(proposal.field)
+            proposals.append(DocumentFieldProposal(
+                file_name=document.file_name,
+                content_hash=document.content_hash,
+                field=proposal.field,
+                proposed_value=proposal.proposed_value,
+                quote=proposal.quote,
+                page_number=proposal.page_number,
+                method=proposal.method,
+            ))
+
+    display_name, display_name_quote = _extract_display_name(documents)
+    goals, goals_quotes = _extract_goals(documents)
+    preferences = _extract_preferences_deterministic(documents, goals)
+    return DocumentProfileBundle(
+        documents=documents,
+        display_name=display_name,
+        display_name_quote=display_name_quote,
+        goals=goals,
+        goals_quotes=goals_quotes,
+        proposals=tuple(proposals),
+        preferences=preferences,
+        engine="Local deterministic parser",
+        notes=(
+            "Extracted locally using explicit headings and patterns without an AI model.",
+        ),
+    )
+
+
+def _extract_display_name(documents: tuple[DocumentText, ...]) -> tuple[str | None, str | None]:
+    for document in documents:
+        text = document.pages[0].text
+        labelled = re.search(r"(?im)^\s*(?:name|candidate|applicant)\s*[:\-]\s*(.+)$", text)
+        if labelled:
+            candidate = labelled.group(1).strip()
+            if 2 <= len(candidate) <= 80 and not re.search(r"\d|@", candidate):
+                return candidate, labelled.group(0).strip()
+        for raw in text.splitlines()[:5]:
+            line = _clean_line(raw)
+            if not line or _HEADING_WORDS.match(line):
+                continue
+            if (
+                2 <= len(line.split()) <= 4
+                and len(line) <= 50
+                and not re.search(r"[:\d@/|]", line)
+                and all(part[:1].isupper() for part in line.split())
+            ):
+                return line, raw.strip()
+    return None, None
+
+
+def _extract_goals(documents: tuple[DocumentText, ...]) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    goals: list[str] = []
+    quotes: list[str] = []
+    for document in documents:
+        text = document.full_text
+        section = _section(text, r"goals?|opportunity interests?|career objective|objective|summary")
+        search_area = section[1] if section else text
+        for category, pattern in CATEGORY_TERMS.items():
+            if re.search(pattern, search_area, flags=re.IGNORECASE):
+                label = category.value.replace("_", " ") + "s"
+                if label not in goals:
+                    goals.append(label)
+        if section and section[0] not in quotes:
+            quotes.append(section[0])
+    return tuple(goals[:8]), tuple(quotes[:3])
+
+
+def _extract_preferences_deterministic(
+    documents: tuple[DocumentText, ...], goals: tuple[str, ...],
+) -> ProposedPreferenceDraft | None:
+    combined = "\n".join(doc.full_text for doc in documents)
+    try:
+        draft = PreferenceParser().parse(combined)
+    except ValueError:
+        return None
+    has_signal = bool(
+        draft.priority_categories
+        or draft.work_mode != WorkModePreference.UNKNOWN
+        or draft.min_hours_per_week is not None
+        or draft.max_hours_per_week is not None
+        or draft.meeting_load != CommunicationLoad.UNSPECIFIED
+    )
+    if not has_signal and not goals:
+        return None
+    snippets: list[str] = []
+    if draft.priority_categories:
+        snippets.append(
+            "Categories: " + ", ".join(item.value.replace("_", " ") for item in draft.priority_categories)
+        )
+    elif goals:
+        snippets.append("Interests: " + ", ".join(goals))
+    if draft.work_mode != WorkModePreference.UNKNOWN:
+        snippets.append(f"Work mode: {draft.work_mode.value}")
+    if draft.min_hours_per_week is not None or draft.max_hours_per_week is not None:
+        if draft.min_hours_per_week and draft.max_hours_per_week:
+            snippets.append(f"{draft.min_hours_per_week}-{draft.max_hours_per_week} hours per week")
+        elif draft.max_hours_per_week:
+            snippets.append(f"Up to {draft.max_hours_per_week} hours per week")
+        elif draft.min_hours_per_week:
+            snippets.append(f"At least {draft.min_hours_per_week} hours per week")
+    if draft.meeting_load != CommunicationLoad.UNSPECIFIED:
+        snippets.append(f"Meeting load: {draft.meeting_load.value}")
+    if not snippets:
+        return None
+    return ProposedPreferenceDraft(
+        raw_notes=". ".join(snippets) + ".",
+        priority_categories=draft.priority_categories,
+        work_mode=draft.work_mode,
+        min_hours_per_week=draft.min_hours_per_week,
+        max_hours_per_week=draft.max_hours_per_week,
+        meeting_load=draft.meeting_load,
+        evidence_quotes=(),
+        method="local preference parser",
+    )
+
+
 def _extract_pdf(data: bytes, ocr: OcrEngine | None) -> tuple[DocumentPage, ...]:
     try:
         from pypdf import PdfReader
@@ -404,10 +540,11 @@ def _section(text: str, label_pattern: str) -> tuple[str, str] | None:
         line = _clean_line(raw)
         if not line:
             continue
-        match = re.match(rf"(?i)^(?:{label_pattern})\s*[:\-]\s*(.*)$", line)
+        match = re.match(rf"(?i)^(?:{label_pattern})(?:\s*[:\-]\s*(.*)|\s*)$", line)
         if match:
-            inline = match.group(1).strip()
+            inline = (match.group(1) or "").strip()
             following: list[str] = []
+            raw_following: list[str] = []
             for next_raw in lines[index + 1:]:
                 next_line = _clean_line(next_raw)
                 if not next_line:
@@ -418,11 +555,12 @@ def _section(text: str, label_pattern: str) -> tuple[str, str] | None:
                 if heading and not re.match(rf"(?i)^(?:{label_pattern})\b", next_line):
                     break
                 following.append(next_line)
+                raw_following.append(next_raw.strip())
                 if len(following) >= 8:
                     break
             content = "\n".join(([inline] if inline else []) + following).strip()
             if content:
-                quote = "\n".join([line, *following])
+                quote = "\n".join([raw.strip(), *raw_following])
                 return quote, content
     return None
 
@@ -458,10 +596,16 @@ def _education_level(content: str) -> str | None:
 
 def _field_of_study(content: str) -> str | None:
     match = re.search(
-        r"(?i)\b(?:in|of)\s+([A-Za-z][A-Za-z &/.-]{2,60})"
+        r"(?i)\bin\s+([A-Za-z][A-Za-z &/.-]{2,60})"
         r"(?=\s*(?:,|\bat\b|\bfrom\b|\||\n|$))",
         content,
     )
+    if not match:
+        match = re.search(
+            r"(?i)\bof\s+([A-Za-z][A-Za-z &/.-]{2,60})"
+            r"(?=\s*(?:,|\bat\b|\bfrom\b|\||\n|$))",
+            content,
+        )
     if not match:
         return None
     value = match.group(1).strip(" .")

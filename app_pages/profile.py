@@ -12,10 +12,12 @@ from opportunity_hunter.presentation.view_models.profile import (
 
 store = current_store()
 profile = store.load(as_of=scenario_time()).profile
-st.caption("START WITH YOU")
-st.title("Your profile, your possibilities", anchor=False)
-st.caption("Edit this synthetic profile to see how skills, education and experience change your matches.")
-st.badge(f"Synthetic profile · Version {profile.version}", color="orange")
+st.title("Your profile", anchor=False)
+st.caption("Edit your profile facts and verification status. Changes immediately update your matches.")
+with st.container(horizontal=True, vertical_alignment="center"):
+    st.badge(f"Synthetic profile · Version {profile.version}", color="orange")
+    if st.button("Populate from Documents", key="profile_goto_docs"):
+        st.switch_page("app_pages/documents.py")
 
 if not st.session_state["editor_loaded"]:
     for key, value in editor_defaults(profile).items():

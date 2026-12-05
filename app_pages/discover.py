@@ -35,8 +35,8 @@ else:
             render_ghost_animation()
     synthetic_count = sum(match.opportunity.is_synthetic for match in workspace.matches)
     st.caption(
-        f"{synthetic_count} synthetic listings and {len(workspace.matches) - synthetic_count} "
-        "source-linked listings. Results reflect your profile and the scenario date."
+        f"{len(workspace.matches)} total listings ({synthetic_count} demo, "
+        f"{len(workspace.matches) - synthetic_count} source-linked)"
     )
 
     catalog_view = st.segmented_control(
@@ -46,9 +46,8 @@ else:
             "saved": "Saved opportunities", "synthetic": "Demo opportunities",
         }[value],
         key="discover_view", persist_state="session", on_change=clear_discover_filters,
-        help="Changing views clears search, category and status filters. Saving bookmarks a catalog listing.",
+        help="Changing views clears search, category and status filters. Bookmarks are also on the Saved page.",
     )
-    st.caption("Imports stay in the catalog. Bookmarks are also available on the Saved page.")
     st.button("Clear filters", key="discover_clear_filters", on_click=clear_discover_filters)
 
     query = st.text_input(

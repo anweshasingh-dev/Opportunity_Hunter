@@ -17,16 +17,14 @@ from opportunity_hunter.presentation.state import current_store, scenario_time
 from opportunity_hunter.presentation.view_models.catalog import CATEGORY_LABELS, format_datetime
 
 store = current_store()
-st.caption("EMAIL IMPORT")
-st.title("Bring an opportunity from your inbox", anchor=False)
-st.caption(
-    "Paste an email or upload one .eml file. We quote the exact text, let you correct the "
-    "reviewed details, and add the opportunity only after you confirm it."
-)
-st.warning(
-    "Gmail is not connected. This version cannot read your inbox or send email. "
-    "Gmail OAuth is documented as a future integration, not a working feature."
-)
+st.title("Import from email", anchor=False)
+st.caption("Paste an email or upload an .eml file, review the extracted quotes, and add it to Discover.")
+with st.expander("About email import & Gmail status"):
+    st.markdown(
+        "- **Local only:** Gmail is not connected; nothing reads your inbox or sends email.\n"
+        "- Files and pasted text are processed in memory and added only after you confirm.\n"
+        "- See `docs/google-oauth.md` for the planned read-only Gmail & Calendar integration."
+    )
 
 if "email_source" not in st.session_state:
     st.session_state["email_source"] = None
@@ -100,16 +98,9 @@ source = st.session_state.get("email_source")
 draft = st.session_state.get("email_draft")
 if not isinstance(source, EmailSource) or not isinstance(draft, EmailOpportunityDraft):
     st.info(
-        "No email is awaiting review. Nothing is imported from your mailbox automatically. "
-        "You can also save an official page directly from Live sources."
+        "No email is awaiting review. Paste an email or upload a .eml file above, or check an "
+        "official page from **Import from a page**."
     )
-    with st.expander("Gmail and Google Calendar (future integration)"):
-        st.markdown(
-            "The planned Gmail version will request read-only Gmail access, import incrementally, "
-            "and still require review before saving. The planned Calendar version will create "
-            "events only after approval using stable event IDs. See docs/google-oauth.md for the "
-            "minimum scopes, Google verification requirements and token-handling rules."
-        )
     st.stop()
 
 st.divider()
