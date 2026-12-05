@@ -2,7 +2,27 @@
 
 Opportunity Hunter is an evidence-backed opportunity discovery and application-planning tool for students, researchers and professionals. It supports internships, jobs, research conferences, learning opportunities, scholarships, hackathons, fellowships, grants and competitions.
 
-> Status: the offline catalog, deterministic eligibility, relevance ranking, four recommendation lanes, bounded live discovery, reviewed import, application checklists, verified-fact drafting, quote-backed document extraction, confirmed preferences, reviewed email import, downloadable calendar files and approval-gated reminders are implemented. Optional reminders can be delivered to a signed n8n webhook after explicit approval. Gmail OAuth, Google Calendar writes, Crustdata enrichment and automatic reminder scheduling are not implemented.
+> Status: the offline catalog, deterministic eligibility, relevance ranking, four recommendation lanes, bounded live discovery, reviewed import, application checklists, verified-fact drafting, quote-backed document extraction, confirmed preferences, reviewed email import, downloadable calendar files and approval-gated reminders are implemented. After explicit approval, the app can deliver the exact reminder to a signed n8n webhook; the verified demo workflow deduplicates the request, creates an event in a demo Google Calendar and sends the reviewed message to a fixed demo Gmail recipient. Direct Google OAuth or mailbox access inside the app, Crustdata enrichment and automatic reminder scheduling are not implemented.
+
+## Architecture at a glance
+
+~~~mermaid
+flowchart LR
+    User[Demo user] --> UI[Streamlit review UI]
+    UI --> Core[Deterministic eligibility, ranking and checklists]
+    Core <--> DB[(SQLite)]
+    UI --> Agent[Bounded discovery coordinator]
+    Agent --> Search[Approved-source search]
+    Agent --> Extract[Evidence-checked extraction]
+    UI --> Approval{Exact reminder approved?}
+    Approval -- No --> Local[Keep action local]
+    Approval -- Yes --> Signed[Signed HTTPS webhook]
+    Signed --> Verify[n8n HMAC, timestamp and deduplication]
+    Verify --> Calendar[Demo Google Calendar]
+    Calendar --> Gmail[Demo Gmail delivery]
+~~~
+
+The discovery coordinator can select bounded read-only tools, while eligibility, ranking, persistence and external-action policy remain deterministic. Calendar and Gmail credentials stay in n8n and are not stored by the Streamlit application.
 
 ## Run the current milestone
 
@@ -23,7 +43,7 @@ Open the local URL printed by Streamlit, usually http://localhost:8501.
 - Preferences: turn special notes into an editable preference draft, then confirm it. Preferences are shown separately from eligibility and never disqualify an opportunity.
 - Email import: paste an email or upload one `.eml`, review the exact quoted evidence and import only after confirmation. No mailbox is connected.
 - Saved: add/remove bookmarks and revisit their current eligibility.
-- Applications: start from a saved opportunity, review a deterministic evidence/deadline checklist and persist missing, ready or completed states. Download a reviewed `.ics` calendar file and prepare a reminder proposal for the reviewed primary deadline.
+- Applications: start from a saved opportunity, review a deterministic evidence/deadline checklist and persist missing, ready or completed states. Download a reviewed `.ics` calendar file, prepare a reminder proposal for the reviewed primary deadline and optionally deliver the approved payload to the signed n8n workflow.
 - Activity: view persisted profile, bookmark, evaluation, email import, calendar and reminder actions, including structured run steps.
 
 The web app uses data/web_demo.db, separate from the CLI demonstration. Profile edits, bookmarks and application workspaces survive a browser refresh and server restart. Browsing previews eligibility without adding history; Record eligibility checks stores a full run.
@@ -82,7 +102,7 @@ Open Preferences to paste special notes such as "internships first", "remote onl
 
 Open Email import to paste a message or upload one `.eml` file. The email subject, sender, received timestamp with timezone, body and links are treated as untrusted source text. The app proposes a title, provider, category, description, official link, deadline quote and requirement quotes, and every proposal is shown with its literal quote. You can correct the draft and must confirm the review before import. The linked official page is the duplicate-prevention identity; a content hash identifies the email snapshot. Re-importing the same review is idempotent, a newer received message can update the existing listing, and an older message cannot overwrite a newer one. The app never reads a mailbox or sends email.
 
-Gmail OAuth and Google Calendar are future integrations. Their minimum scopes, Google verification/CASA requirements, token handling, incremental sync and stable calendar IDs are documented in [docs/google-oauth.md](docs/google-oauth.md). They are not presented as working features.
+Direct Gmail mailbox OAuth and direct Google Calendar ownership inside the app remain future integrations. Their minimum scopes, Google verification/CASA requirements, token handling, incremental sync and stable calendar IDs are documented in [docs/google-oauth.md](docs/google-oauth.md). The separate n8n demo workflow can send an already-reviewed reminder and create its calendar event, but it never imports mailbox content into Opportunity Hunter.
 
 ## Calendar files and approval-gated reminders
 
@@ -91,6 +111,8 @@ For a saved application with a reviewed, fixed primary deadline, Applications of
 **Prepare reminder proposal** builds a local message from the current checklist counts, remaining items, the deadline label and timestamp, and the source URL. Nothing is sent when the proposal is created. The exact subject, body, payload SHA-256 and idempotency key are shown for review. Approving stores the approval locally; denying is final; a proposal whose deadline passes is expired. A changed checklist or deadline creates a new payload and requires a new approval.
 
 If `N8N_WEBHOOK_URL` and `N8N_WEBHOOK_SECRET` are configured, approval offers a separate opt-in checkbox to deliver the approved message to n8n. The request is one signed HTTPS POST with an idempotency key, no redirects and no automatic retries. A 2xx response means n8n accepted the payload, not that a person received an email. On failure the local approval is kept, a sanitized error is stored and one manual retry is available. The full contract and a receiver verification example are in [docs/n8n-reminders.md](docs/n8n-reminders.md).
+
+The verified hackathon workflow uses only demo Google accounts. It verifies the raw-body HMAC and five-minute timestamp window before side effects, compares signatures in constant time, rejects invalid requests, deduplicates the stable idempotency key across executions, creates a 30-minute event at `deadline_at`, and sends the reviewed subject/message to a fixed demo Gmail address. Google credentials and OAuth grants live only in n8n. The workflow returns `202 Accepted` before the Google nodes finish, so the n8n execution record is the downstream success/failure source. This is suitable for the observable demo; a production version would use a durable queue and alerting.
 
 ## Original CLI
 
@@ -139,11 +161,32 @@ Domain logic has no dependency on SQLite, Streamlit or external providers. The a
 
 Run uv run ty check to type-check the full repository. The 193 tests cover application workspace persistence and UI, deterministic checklists, profile-fact locks, document extraction and OCR failure, preference separation, reviewed email import and duplicate prevention, recommendation lanes, live search contracts, bounded discovery, candidate persistence, reviewed imports, source history, replay protection, calendar-file generation, reminder approval and delivery failure, additive migration upgrades, rollback and all 24 labeled eligibility scenarios.
 
+## Evaluation and verification
+
+Verified locally on 5 December 2026 without making additional model or search calls:
+
+- `uv run python -m unittest discover -s tests` — **193 tests passed**;
+- `uv run ty check` — **all checks passed**;
+- an invalid n8n signature was rejected with HTTP `401` before any side effect;
+- a valid, explicitly approved signed request was accepted with HTTP `202`;
+- the resulting n8n execution created exactly one demo Calendar event and sent one matching demo Gmail message;
+- the current working tree scan found no committed `.env`, credential file, personal email address, n8n webhook URL or webhook secret.
+
+The n8n receiver's duplicate filter was verified before Google actions were enabled. Repeating a real Google side-effect test was intentionally skipped to conserve credits and avoid duplicate demo messages; this remains a manual release check. The core demo remains deterministic and usable with every optional provider disabled.
+
+## AI, automation and data disclosure
+
+- **Gemini:** optional schema-constrained extraction from bounded public source text; it receives no applicant profile and cannot persist a listing without review.
+- **Olostep:** optional bounded search for candidate official URLs; fixture and approved-seed fallbacks remain available.
+- **n8n:** optional external-action workflow after exact human approval; it verifies the signed payload, deduplicates it, then uses demo Google credentials for Calendar and Gmail.
+- **Deterministic Python services:** eligibility, ranking, deadline handling, persistence, approval state and claim validation are not delegated to a model.
+- **Data:** the bundled profile and 24 catalog opportunities are synthetic. Live discovery uses public official pages. Demo documents, mailbox content and Google accounts must not contain real personal data.
+
 ## Target MVP outcome
 
-The implemented milestone lets a student edit a synthetic demo profile, extract quote-backed facts from a document, confirm special preferences, browse a curated catalog, understand eligibility and relevance, inspect evidence, search approved sources, review/import candidates from pages or email, save opportunities, track an application checklist, download a reviewed deadline file and approve a local reminder proposal without the system acting on their behalf.
+The implemented milestone lets a student edit a synthetic demo profile, extract quote-backed facts from a document, confirm special preferences, browse a curated catalog, understand eligibility and relevance, inspect evidence, search approved sources, review/import candidates from pages or email, save opportunities, track an application checklist, download a reviewed deadline file and approve an exact reminder payload. Only a separate opt-in delivery step may cross the external-action boundary; the verified n8n demo then creates one calendar event and sends one email using demo-only Google credentials.
 
-Gmail mailbox access, Google Calendar writes, Crustdata enrichment and automatic reminder scheduling remain future work. They must not be presented as implemented until their end-to-end flows, least-privilege credentials and failure paths pass.
+Direct Gmail mailbox access, app-owned Google OAuth/token storage, durable automatic scheduling, changed-deadline event updates and Crustdata enrichment remain future work. The current Google actions are explicitly described as an n8n-hosted demo workflow, not as direct integrations in the Streamlit application.
 
 ## Planning documents
 
@@ -153,8 +196,8 @@ Gmail mailbox access, Google Calendar writes, Crustdata enrichment and automatic
 - [rules.md](rules.md) — product, safety, data, engineering and hackathon rules
 - [tasks.md](tasks.md) — implementation backlog and deadline-oriented delivery plan
 - [setup.md](setup.md) — environment setup and service-account checklist
-- [docs/google-oauth.md](docs/google-oauth.md) — future Gmail/Calendar scopes, verification and token rules
-- [docs/n8n-reminders.md](docs/n8n-reminders.md) — signed reminder webhook contract and receiver example
+- [docs/google-oauth.md](docs/google-oauth.md) — boundary between the demo n8n actions and future direct Gmail/Calendar integration
+- [docs/n8n-reminders.md](docs/n8n-reminders.md) — signed reminder contract, verified n8n workflow and receiver example
 
 ## Proposed stack
 
@@ -165,13 +208,13 @@ Gmail mailbox access, Google Calendar writes, Crustdata enrichment and automatic
 - A provider-neutral LLM adapter for extraction and drafting
 - Deterministic Python rules for eligibility, ranking and preferences
 - One replaceable live-search adapter for permitted public-web discovery and extraction, using Olostep
-- Optional signed n8n webhook for approved reminder delivery; scheduled workflows remain future work
+- Optional signed n8n workflow for approved reminder delivery, demo Calendar creation and demo Gmail sending; durable scheduling remains future work
 
-The app uses Streamlit, Pydantic and Python's sqlite3; Live sources additionally uses google-genai, python-dotenv and httpx; document import uses pypdf, python-docx, pypdfium2 and pytesseract. uv.lock records exact versions. The interface uses Streamlit's native navigation, responsive containers and project theme. Local document/email review, `.ics` download and optional signed n8n delivery are implemented; Gmail OAuth, Google Calendar writes and Crustdata remain future work.
+The app uses Streamlit, Pydantic and Python's sqlite3; Live sources additionally uses google-genai, python-dotenv and httpx; document import uses pypdf, python-docx, pypdfium2 and pytesseract. uv.lock records exact versions. The interface uses Streamlit's native navigation, responsive containers and project theme. Local document/email review, `.ics` download and optional signed n8n delivery are implemented. n8n owns the demo Google credentials and downstream Calendar/Gmail nodes; direct application OAuth and Crustdata remain future work.
 
 ## Next milestone
 
-After the hackathon, add Gmail incremental sync and Google Calendar writes behind the documented least-privilege scopes, keeping every import and event approval-gated. The planning constraints are in [docs/google-oauth.md](docs/google-oauth.md). Add changed-deadline recovery for approved reminders and a durable scheduler only after the local approval and idempotency paths are verified.
+After the hackathon, add Gmail incremental sync and app-owned Google Calendar create/update support behind the documented least-privilege scopes, keeping every import and event approval-gated. The planning constraints are in [docs/google-oauth.md](docs/google-oauth.md). Add changed-deadline recovery, stable provider event IDs, durable idempotency storage and a durable scheduler before treating the n8n demo as a production notification service.
 
 The fixture catalog refresh stays separate from real search. There is one discovery coordinator with explicit read-only tools; extraction, profile, eligibility and ranking remain ordinary services. LangChain, LangGraph and ADK are not required.
 
@@ -201,4 +244,4 @@ Homingo Hackathon Edition 01 submissions close on **6 December 2026 at 11:59 pm 
 
 ## Repository state
 
-The repository is intended for private development. Source code, tests, fixtures and documentation are versioned; local databases, credentials, virtual environments and generated previews are excluded by .gitignore. Choose a license before any public release.
+The repository is prepared for public hackathon review under the MIT License. Source code, tests, fixtures and documentation are versioned; local databases, credentials, virtual environments, screenshots and generated previews are excluded by `.gitignore`. Repository visibility and public video links must still be checked in a logged-out browser before submission.

@@ -36,8 +36,9 @@
 - [x] Add quote-backed document extraction, confirmed preferences and reviewed email import.
 - [x] Add downloadable calendar files and approval-gated reminder proposals.
 - [x] Add optional signed n8n reminder delivery with no automatic retries.
+- [x] Verify an n8n demo workflow that deduplicates approved reminders, creates a demo Google Calendar event and sends one demo Gmail message.
 
-Current date: **3 December 2026**
+Current date: **5 December 2026**
 
 Submission deadline: **6 December 2026, 11:59 pm IST**  
 Practical strategy: protect the final day for video, README and submission.
@@ -55,8 +56,8 @@ Practical strategy: protect the final day for video, README and submission.
 - [x] **P0** Confirm expanded opportunity categories with the user.
 - [x] **P0** Select Gemini for the extraction preview with a default $0.03 estimated token-cost limit per request.
 - [x] **P0** Select the first live-search provider; default to Olostep if its account access and result quality pass a small spike.
-- [ ] **P0** Choose an open-source license.
-- [ ] **P0** Decide local-only versus optional deployment.
+- [x] **P0** Choose the MIT open-source license.
+- [x] **P0** Use a reliable local demo; deployment is optional and cut from the submission-critical path.
 - [ ] **P1** Decide whether to pursue the Olostep sponsor prize.
 - [ ] **P2** Decide whether a separate API is worth the Keploy testing path.
 
@@ -64,8 +65,8 @@ Recommended defaults: use a local demo, fixture fallback, one model provider, on
 
 ## 4. Credit actions with deadlines
 
-- [ ] **P0 — before 6 Dec:** Redeem/test Olostep using only a few credits; reserve the rest for the build.
-- [ ] **P0 — before 6 Dec:** Claim Crustdata only if future professional mode is likely; credits expire at submission close.
+- [x] **P0 — before 6 Dec:** Test Olostep with bounded calls and preserve the fixture/approved-seed fallback; stop further credit use before recording.
+- [x] **P0 — before 6 Dec:** Skip Crustdata for the hackathon submission and preserve scope.
 - [ ] **P1 — before 9 Dec:** Redeem n8n Cloud Pro if using a new subscription.
 - [ ] **P1:** Claim Bitsbee Ops if mobile build-task/approval tracking is useful.
 - [ ] **P1:** If targeting the Keploy badge, ensure every teammate completes the required GitHub verification.
@@ -147,29 +148,29 @@ Recommended defaults: use a local demo, fixture fallback, one model provider, on
 - [x] **P0** Add source outage and invalid-output fallback for the selected live-search adapter.
 - [x] **P0** Prepare a reminder proposal from an application checklist and deadline.
 - [x] **P1** Add a signed n8n webhook for approved reminder delivery.
-- [ ] **P2** Add Google draft/calendar integration only if approval and idempotency tests already pass.
+- [x] **P2** Add demo-only Gmail sending and Calendar creation downstream of the signed, approved and deduplicated n8n receiver.
 - [ ] **P2** Add Crustdata only as a clearly separate professional-mode experiment.
 
 **Gate:** Turning off every optional integration still leaves the demo complete.
 
 ### Day 7 — 5 Dec: evaluation, reliability and product polish
 
-- [ ] **P0** Finish the 12+ labeled evaluation cases.
-- [ ] **P0** Run unit, integration, evaluation and end-to-end tests.
-- [ ] **P0** Test malicious source content and invalid model output.
+- [x] **P0** Finish the 12+ labeled evaluation cases; 24 synthetic eligibility scenarios are covered.
+- [x] **P0** Run unit, integration, evaluation and end-to-end tests; 193 tests and the full type check pass.
+- [x] **P0** Test malicious/unsupported model output and invalid webhook signatures.
 - [ ] **P0** Test on the demo laptop and a phone-sized viewport.
 - [ ] **P0** Add accessible labels, focus, contrast and status text.
-- [ ] **P0** Add evaluation summary to README.
+- [x] **P0** Add evaluation summary to README.
 - [ ] **P0** Verify all setup commands from a clean environment.
-- [ ] **P0** Scan repository for secrets and personal data.
-- [ ] **P1** Add architecture diagram and screenshots.
+- [x] **P0** Scan the current repository tree and full Git history for secrets and personal data.
+- [x] **P1** Add an architecture diagram to README; add redacted screenshots only if they improve the video/submission.
 - [ ] **P1** If a real API exists, evaluate Keploy record/replay.
 
 **Gate:** Normal and failure demo scenarios run twice in a row without manual repair.
 
 ### Day 8 — 6 Dec: freeze, record and submit
 
-- [ ] **P0** Freeze features; fix only submission-blocking defects.
+- [x] **P0** Freeze features; fix only submission-blocking defects.
 - [ ] **P0** Record 2–3 minute primary demo.
 - [ ] **P0** Record or retain a fallback demo.
 - [ ] **P0** Finalize README: problem, solution, architecture, setup, tests, evaluation, AI/tools disclosure and limitations.
@@ -244,11 +245,11 @@ Recommended defaults: use a local demo, fixture fallback, one model provider, on
 - [x] Model, eligibility and persistence tests
 - [x] SQLite, web-store and UI interaction tests
 - [x] Gemini/public-source adapter contracts and reviewed-import transaction tests; future adapters need their own tests.
-- [ ] End-to-end scenarios
-- [ ] Evaluation report
+- [x] End-to-end scenarios, including signed n8n rejection/acceptance and demo Calendar/Gmail actions
+- [x] Evaluation report in README and `docs/evaluations/`
 - [ ] Accessibility review
-- [ ] Secret/personal-data scan
-- [ ] README and diagrams
+- [x] Current-tree and Git-history secret/personal-data scan
+- [x] README and architecture diagram
 - [ ] Demo storyboard and video
 - [ ] Submission verification
 
@@ -278,32 +279,32 @@ Never cut:
 
 ## 8. Demo acceptance checklist
 
-- [ ] Synthetic profile is visibly labeled.
+- [x] Synthetic profile is visibly labeled.
 - [x] The user can inspect the personalized search strategies used for one live discovery run.
 - [x] Fixture refresh and live discovery are named and presented as different operations.
-- [ ] Top match shows official source, retrieval time and criterion evidence.
-- [ ] At least one ineligible and one ambiguous case are shown.
+- [x] Top match shows official source, retrieval time and criterion evidence.
+- [x] At least one ineligible and one ambiguous case are available in the deterministic fixture catalog.
 - [x] Draft cites verified profile facts.
 - [x] Unsupported claim is blocked.
 - [x] Reminder waits for exact approval.
 - [ ] Changed deadline produces a visible diff and recalculation.
-- [ ] Activity timeline shows concise actions and outcomes.
-- [ ] Network-off/fixture mode still works.
-- [ ] Evaluation result is visible.
+- [x] Activity timeline shows concise actions and outcomes.
+- [x] Network-off/fixture mode still works.
+- [x] Evaluation result is visible in README.
 
 ## 9. Submission checklist
 
 - [ ] Public GitHub repository
-- [ ] License
-- [ ] README with exact setup steps
-- [ ] Locked dependencies
+- [x] MIT License
+- [x] README with exact setup steps
+- [x] Locked dependencies
 - [ ] Public short demo video
 - [ ] Optional deployed link works
 - [ ] Optional pitch deck works
-- [ ] AI tools, APIs and data sources disclosed
-- [ ] Open/synthetic data only
-- [ ] No secrets in history or current tree
-- [ ] No real personal data
+- [x] AI tools, APIs and data sources disclosed
+- [x] Open/synthetic data only
+- [x] No secrets detected in history or current tree
+- [x] No real personal data in the current tracked tree
 - [ ] Submit by 6 Dec 2026, 11:59 pm IST
 
 ## 10. Later roadmap
@@ -339,6 +340,6 @@ Next: add changed-deadline recovery and visible diff/re-evaluation for approved 
 
 Delivered quote-backed document extraction for text, DOCX, PDFs and images, with optional Tesseract OCR and explicit failure when the binary is absent; confirmed preference drafts that are displayed separately from eligibility; reviewed pasted/`.eml` email import with source evidence, timestamp-aware updates and duplicate prevention; download-only `.ics` deadline files with stable UIDs; local reminder proposals, exact-payload approval/denial/expiry, and optional signed n8n delivery with one manual retry after failure.
 
-Migration 007 adds preferences and migration 008 adds reminders. Email import uses the official page URL as catalog identity and a content hash for the reviewed snapshot; an older received message cannot overwrite a newer one. Reminder approval never sends by itself, n8n failures keep the approval, and no automatic retry exists. Gmail OAuth, Google Calendar writes and Crustdata remain unimplemented and are documented as future work in docs/google-oauth.md.
+Migration 007 adds preferences and migration 008 adds reminders. Email import uses the official page URL as catalog identity and a content hash for the reviewed snapshot; an older received message cannot overwrite a newer one. Reminder approval never sends by itself, n8n failures keep the approval, and no automatic retry exists. The optional n8n demo now creates one Calendar event and sends one Gmail message after signature verification and deduplication. Direct Google OAuth/mailbox import, changed-deadline provider updates and Crustdata remain future work.
 
-193 automated tests and the full repository type check pass. Real OCR requires a system Tesseract installation; the tests use a fake OCR adapter, so scanned-document extraction was not verified against a real binary on this machine. No email was sent and no calendar event was created during verification.
+193 automated tests and the full repository type check pass. Real OCR requires a system Tesseract installation; the tests use a fake OCR adapter, so scanned-document extraction was not verified against a real binary on this machine. The n8n external-action verification used synthetic payloads and demo-only Google accounts; an invalid signature returned `401`, and one accepted request produced one observed event and one observed email.

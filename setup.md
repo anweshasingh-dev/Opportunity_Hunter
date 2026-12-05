@@ -1,6 +1,6 @@
 # Setup
 
-The offline web interface runs locally with synthetic data and requires no API key. Find opportunities adds bounded live discovery and a persistent review queue; Live sources offers manual extraction from approved seed pages. Documents, Preferences and Email import add reviewed local ingestion; Applications adds a downloadable `.ics` file and approval-gated reminders with optional signed n8n delivery. Gmail OAuth and Google Calendar writes are not implemented.
+The offline web interface runs locally with synthetic data and requires no API key. Find opportunities adds bounded live discovery and a persistent review queue; Live sources offers manual extraction from approved seed pages. Documents, Preferences and Email import add reviewed local ingestion; Applications adds a downloadable `.ics` file and approval-gated reminders with optional signed n8n delivery. The verified demo n8n workflow can create a Google Calendar event and send the reviewed message through Gmail using demo-only credentials. Direct Google OAuth and mailbox access inside the application are not implemented.
 
 ## Local prerequisites
 
@@ -52,7 +52,7 @@ uv run ty check
 - Use --fixtures followed by a directory to load another synthetic fixture set.
 - The demo uses a fixed evaluation time; use --as-of with a timezone-aware timestamp to override it.
 - Running the command again reloads SQLite data, preserves existing records and bookmarks, and adds evaluations.
-- Choose a license before the repository is published.
+- The repository is licensed under MIT; retain the copyright and permission notice in redistributed copies.
 
 ## Model and live discovery configuration
 
@@ -84,7 +84,7 @@ Without Tesseract, OCR-dependent uploads fail with a visible message. They are n
 
 Preferences parses narrow special-note phrasing (category priority, remote/onsite/hybrid mode, weekly hours and meeting load) into an editable draft. Confirm it to save. Preference alignment is displayed separately from eligibility and never creates a hard failure. Unstated opportunity details remain Unknown.
 
-Email import accepts one pasted message or one `.eml` file up to 5 MB. Attachments are ignored. The app quotes the exact subject/body/link text, proposes fields, and requires category selection and review confirmation before import. The linked official page is the duplicate identity; re-importing the same review is idempotent. No mailbox is connected. Gmail OAuth remains future work; see [docs/google-oauth.md](docs/google-oauth.md).
+Email import accepts one pasted message or one `.eml` file up to 5 MB. Attachments are ignored. The app quotes the exact subject/body/link text, proposes fields, and requires category selection and review confirmation before import. The linked official page is the duplicate identity; re-importing the same review is idempotent. No mailbox is connected to the import flow. The separate n8n reminder workflow can send an approved message from a demo Gmail account; direct Gmail mailbox OAuth remains future work. See [docs/google-oauth.md](docs/google-oauth.md).
 
 ## Calendar files and stored reminders
 
@@ -101,7 +101,7 @@ HTTPS is required except for localhost. Then approval shows a separate opt-in ch
 
 Set the sidebar scenario date to today when reviewing live opportunities; the initial date remains fixed for repeatable synthetic scenarios. Importing the same reviewed preview again is idempotent. A refreshed source can create a new immutable snapshot without duplicating the listing, and an older preview cannot replace a newer source.
 
-The original CLI does not load .env. Google OAuth, Google Calendar writes and Crustdata integrations remain pending; their keys are not required for discovery, documents, email import or reminders. Secret values are never shown in the interface or errors.
+The original CLI does not load `.env`. Direct Google OAuth, app-owned Calendar event updates and Crustdata integrations remain pending; their keys are not required for discovery, documents, email import or local reminders. The optional n8n instance stores its own demo Google credentials separately from this repository. Secret values are never shown in the interface or errors.
 
 ## Service-account checklist
 
@@ -120,14 +120,16 @@ The implemented adapter calls POST /v1/searches for candidate links. OfficialPag
 
 The implemented adapter sends one signed HTTPS POST for a locally approved reminder proposal. Use n8n Cloud or a self-hosted instance, protect the webhook with a long random shared secret, verify the signature and timestamp before any side effect, and store the `Idempotency-Key` so a duplicate delivery does not repeat the action. Keep the workflow behind an adapter so the product still works without it. The hackathon offer is limited to a new n8n Cloud subscription and must be redeemed by 9 December 2026. See [docs/n8n-reminders.md](docs/n8n-reminders.md).
 
+For the verified demo, configure the downstream workflow in this order: raw-body Webhook, signature preparation, HMAC-SHA256, constant-time verification, true/false routing, accepted/rejected webhook responses, cross-execution duplicate removal, Google Calendar event creation and Gmail message sending. Use only demo Google accounts. Select the Calendar from the authenticated account's list, keep the Gmail recipient fixed to the demo address, and grant the narrowest available Gmail send permission. Do not put Google tokens or the shared HMAC secret in workflow fields, logs, screenshots or this repository.
+
 ### Crustdata — future company/job enrichment
 
 Job and internship categories are already supported by the data model. A future discovery adapter may use company/job enrichment; it does not replace official listings or eligibility sources. The participant credits shown in the dashboard are valid until the hackathon submission deadline.
 
-### Google OAuth — future integration
+### Direct Google OAuth — future integration
 
-- Gmail mailbox import and Google Calendar writes are not implemented.
-- The shipped flows are pasted/`.eml` email review and a downloadable `.ics` file.
+- Gmail mailbox import and application-owned Google Calendar synchronization are not implemented.
+- The shipped local flows are pasted/`.eml` email review and a downloadable `.ics` file; the optional n8n demo performs approved outbound actions with credentials stored in n8n.
 - Request the least Gmail and Calendar scopes possible when these are built.
 - Draft before sending, and require approval for every external write.
 - Store tokens securely and provide revocation/deletion.

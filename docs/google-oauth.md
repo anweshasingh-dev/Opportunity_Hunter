@@ -1,12 +1,18 @@
-# Google OAuth, Gmail and Calendar (future integration)
+# Direct Google OAuth, Gmail import and Calendar synchronization (future)
 
-> **Status: not implemented.** The current app does not connect to Google, does not
-> read a mailbox and does not create Google Calendar events. The Gmail OAuth and
-> Google Calendar sections below are a design and review checklist for a later
-> milestone. The shipped flows are:
+> **Direct application integration status: not implemented.** The Streamlit app
+> does not connect to Google, read a mailbox, store Google tokens or call the
+> Calendar API. The Gmail import and Calendar synchronization sections below are
+> a design and review checklist for a later milestone. The shipped local flows are:
 >
 > - paste an email or upload one `.eml` file, review the quoted evidence, then import;
 > - download a reviewed `.ics` calendar file from Applications.
+>
+> The hackathon demo also has an optional, separate n8n workflow. After the user
+> approves the exact reminder and opts into delivery, n8n verifies the signed
+> payload and uses credentials held in n8n to create a demo Calendar event and
+> send the message to a fixed demo Gmail address. This does not give the app
+> mailbox access and is not the future direct integration described below.
 >
 > `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_REDIRECT_URI` in
 > `.env.example` are reserved placeholders. No code reads them today.
@@ -16,7 +22,8 @@
 The reviewed paste/`.eml` flow proves extraction, quote validation, duplicate
 prevention and approval without asking for mailbox access. It keeps the demo
 local and avoids storing Google tokens, refresh tokens or email bodies from a
-real account. Gmail OAuth is intentionally deferred rather than simulated.
+real account. Direct Gmail OAuth is intentionally deferred rather than simulated;
+the n8n demo credential is isolated in n8n and uses a synthetic account.
 
 ## Minimum scopes
 
@@ -26,10 +33,18 @@ real account. Gmail OAuth is intentionally deferred rather than simulated.
 | Create/update an approved calendar event on a calendar the user owns | `https://www.googleapis.com/auth/calendar.events.owned` | Least-privilege event access when the user explicitly chooses their own calendar. |
 | Alternative: events in a dedicated app-created calendar | `https://www.googleapis.com/auth/calendar.app.created` | Limits access to secondary calendars the app creates and the events on them. |
 
-Do **not** request `https://mail.google.com/`, `gmail.modify`, `gmail.compose`,
-`gmail.send` or broad `calendar` access. The product never needs to send email,
-delete messages, read all calendars or share calendars. Request scopes
-incrementally and only when the user enables the corresponding feature.
+The future direct mailbox-import flow must **not** request
+`https://mail.google.com/`, `gmail.modify`, `gmail.compose`, `gmail.send` or broad
+`calendar` access. It does not need to send or delete mail, read all calendars or
+share calendars. Request scopes incrementally and only when the user enables the
+corresponding feature.
+
+The separate n8n outbound demo has a different purpose. It should use a demo
+account, request only the narrow Gmail send permission and Calendar event
+permission offered by the n8n credential flow, keep the recipient fixed to the
+demo address, and avoid mailbox-read, label, draft-management, delete and broad
+calendar-management permissions. Revoke both n8n Google connections after the
+demo if they are no longer needed.
 
 Gmail `gmail.readonly` is a **restricted** scope. Calendar event scopes are
 sensitive and require OAuth app verification. Confirm the current classification
@@ -115,7 +130,7 @@ Gmail history records are not guaranteed forever; Google documents that they are
 typically available for at least a week and may disappear sooner. A full resync
 must therefore be a supported path.
 
-## Calendar file (implemented) and Google Calendar (future)
+## Calendar file (implemented) and direct Google Calendar sync (future)
 
 The Applications page currently builds a download-only `.ics` file for a
 reviewed, fixed primary deadline:

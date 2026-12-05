@@ -12,6 +12,14 @@ This is delivery **to n8n**, not proof that n8n sent an email or notified a
 person. Any downstream step in the n8n workflow is outside this repository and
 must keep its own approval and failure semantics.
 
+For the hackathon demo, the production n8n workflow has been configured and
+verified with demo-only Google accounts. After signature verification and
+cross-execution deduplication, it creates a 30-minute Google Calendar event at
+the reviewed deadline and sends the reviewed subject/message through Gmail to a
+fixed demo recipient. Google OAuth credentials are stored in n8n, not in this
+repository or the Streamlit application. Direct mailbox import and direct
+Google API integration inside Opportunity Hunter remain unimplemented.
+
 Without n8n configuration, the approval remains local and the interface says so.
 There is no mock sender and no background retry loop.
 
@@ -157,6 +165,53 @@ if (!valid) {
 5. Do not echo the secret or full headers into logs.
 6. Do not add an automatic retry inside n8n that can send the same reminder
    repeatedly. If a retry is needed, make it idempotent and explicit.
+
+## Verified demo workflow
+
+The n8n Cloud workflow verified on 5 December 2026 uses this sequence:
+
+1. **Webhook** accepts `POST`, preserves the raw body and uses the production
+   `opportunity-reminder` path.
+2. **Prepare signature verification** reads the timestamp, signature and
+   idempotency headers; rejects missing/malformed values and timestamps outside
+   a five-minute window; and builds `<timestamp>.<raw body>` without
+   re-serializing JSON.
+3. **HMAC-SHA256** uses an n8n credential containing the same shared secret as
+   the local `.env`. The secret is not stored in workflow fields or logs.
+4. **Verify signature** compares the received and computed 32-byte digests with
+   `timingSafeEqual` and emits one `signatureValid` boolean.
+5. **If** routes invalid requests to a `401` response before any side effect.
+6. The valid branch returns `202 Accepted`, then **Remove Duplicates** checks the
+   stable idempotency key against previous workflow executions.
+7. **Google Calendar — Create an event** uses the demo Calendar selected from
+   the authenticated account's list. Start is `body.deadline_at`; end is 30
+   minutes later; summary and description come from the reviewed payload.
+8. **Gmail — Send a message** uses a separate demo Gmail credential, the
+   narrowest available send permission and a recipient fixed to the demo
+   address. Subject and text body reference the verified payload rather than
+   Calendar-node output.
+
+The accepted response intentionally occurs before the Google nodes finish so a
+slow provider does not exceed the webhook timeout. Consequently, `202` means
+the workflow accepted responsibility, while the n8n execution record is the
+downstream success/failure record. A production version should replace this
+with a durable queue, durable idempotency storage and operator alerts.
+
+Do not export or commit the workflow with credential values. Screenshots must
+redact webhook URLs, email addresses, OAuth details and secrets.
+
+### Verification evidence
+
+- Invalid signature: HTTP `401`; no Google node executed.
+- Valid signed synthetic payload: HTTP `202`; one Calendar event and one Gmail
+  message were observed in the demo accounts.
+- Calendar account/ID failures produced visible failed executions and no event;
+  reconnecting the demo credential, selecting the Calendar from the account
+  list and publishing the corrected workflow recovered the path.
+- The receiver duplicate filter was verified before Google actions were added.
+  A repeated real Google side-effect test was intentionally skipped to conserve
+  credits and avoid duplicate demo notifications; retain this as a manual
+  release check.
 
 The app treats any 2xx as delivered to n8n. A non-2xx, timeout, connection error
 or redirect is a failure.

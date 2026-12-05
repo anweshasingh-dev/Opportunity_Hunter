@@ -120,7 +120,7 @@ fixtures/
   opportunities/
 ~~~
 
-The core and web interface now implement these boundaries, including a bounded catalog-refresh controller over trusted fixtures. This fixture controller has no model, search or network tool. A separate live discovery coordinator wires typed search, official-page reading and Gemini extraction services; document/email review, drafting, calendar export and approval-gated reminder delivery are implemented. Gmail OAuth, Google Calendar writes and Crustdata enrichment remain future milestones.
+The core and web interface now implement these boundaries, including a bounded catalog-refresh controller over trusted fixtures. This fixture controller has no model, search or network tool. A separate live discovery coordinator wires typed search, official-page reading and Gemini extraction services; document/email review, drafting, calendar export and approval-gated reminder delivery are implemented. The optional n8n demo performs Calendar creation and Gmail sending with credentials isolated in n8n. Direct Google OAuth/mailbox import, app-owned Calendar synchronization and Crustdata enrichment remain future milestones.
 
 ### Dependency direction
 
@@ -222,7 +222,7 @@ stateDiagram-v2
 
 Approval binds to the exact action type, destination and payload hash. Changed arguments require new approval. The action uses an idempotency key so retries cannot create duplicate reminders, messages or calendar events.
 
-The implemented reminder path follows this model: `ReminderProposal` stores the exact subject, message, deadline and payload hash; approval and delivery are separate actions; n8n delivery is a signed, non-retried POST. Gmail and Google Calendar writes remain unimplemented and must use the same gate when added.
+The implemented reminder path follows this model: `ReminderProposal` stores the exact subject, message, deadline and payload hash; approval and delivery are separate actions; n8n delivery is a signed, non-retried POST. The verified demo workflow keeps Google credentials in n8n, deduplicates the approved request, creates one demo Calendar event and sends one message to a fixed demo Gmail recipient. Direct Google OAuth, mailbox import and provider-event synchronization inside Opportunity Hunter remain unimplemented and must use the same gate when added.
 
 ## 7. Agent design
 
@@ -362,11 +362,11 @@ Recommended first live-discovery adapter. Use search for candidate official link
 
 ### N8nWorkflow
 
-Implemented for approved reminder delivery. The application calls one signed HTTPS webhook with an idempotency key and a minimal payload containing the reviewed message, deadline, proposal/workspace/opportunity IDs and payload hash. n8n must verify the HMAC-SHA256 signature over the timestamp and exact raw body, reject stale timestamps, deduplicate by idempotency key and return 2xx only after accepting responsibility. The app does not retry automatically; a failed delivery keeps the local approval and exposes one manual retry. n8n is not the source of truth. See docs/n8n-reminders.md.
+Implemented for approved reminder delivery. The application calls one signed HTTPS webhook with an idempotency key and a minimal payload containing the reviewed message, deadline, proposal/workspace/opportunity IDs and payload hash. n8n verifies the HMAC-SHA256 signature over the timestamp and exact raw body, rejects timestamps outside five minutes, compares signatures in constant time, and deduplicates by idempotency key before the Google nodes. The verified demo creates a 30-minute event in a demo Calendar and sends the reviewed message from and to a demo Gmail account. The app does not retry automatically; a failed delivery keeps the local approval and exposes one manual retry. Google OAuth grants remain in n8n. n8n is not the application source of truth. See docs/n8n-reminders.md.
 
-### GoogleActions
+### Direct GoogleActions
 
-Future integration. Use minimum OAuth scopes. Gmail import must read only user-selected messages, use `historyId` incremental sync with a full-resync fallback, and still require review before catalog import. Calendar writes must create or update only events the app owns, using stable base32hex event IDs and ETag-safe updates after explicit approval. Store tokens outside SQLite in an OS keychain or secret manager, provide revocation/deletion, and complete Google verification plus CASA for restricted scopes. See docs/google-oauth.md.
+Future direct integration. Use minimum OAuth scopes. Gmail import must read only user-selected messages, use `historyId` incremental sync with a full-resync fallback, and still require review before catalog import. Calendar synchronization must create or update only events the app owns, using stable base32hex event IDs and ETag-safe updates after explicit approval. Store tokens outside SQLite in an OS keychain or secret manager, provide revocation/deletion, and complete Google verification plus CASA for restricted scopes. This is distinct from the demo n8n action nodes, whose credentials and execution records live in n8n. See docs/google-oauth.md.
 
 ### CrustdataEnrichment
 
@@ -482,6 +482,7 @@ Deploy only after the local flow and video are safe. A deployed version must not
 - Curated sources limit coverage but improve quality and explainability.
 - Eligibility rules can remain ambiguous; the product must expose that ambiguity rather than hide it.
 - Model-generated drafts still require human review even after claim validation.
+- The demo n8n workflow responds `202 Accepted` before Calendar and Gmail finish; operators must inspect the n8n execution record. A production design needs a durable queue, durable idempotency storage and failure alerting.
 
 ## 18. Implemented foundation
 
@@ -589,4 +590,12 @@ build_calendar_file produces one download-only VEVENT for a reviewed fixed prima
 
 ReminderProposal freezes the subject, message, deadline, payload hash and idempotency key. ReminderService separates proposal, review and delivery: creation is local and idempotent; approval and denial are terminal review decisions; expired deadlines cannot be approved; delivery is allowed only for an approved, undelivered proposal. A changed checklist or deadline produces a different payload and requires fresh approval.
 
-Migration 008 persists reminders and delivery state. N8NSettings requires HTTPS except for localhost, rejects embedded credentials and fragments, and does not follow redirects. The sender signs the Unix timestamp and exact body bytes with HMAC-SHA256, includes the idempotency key, makes one POST and never retries automatically. Delivery runs outside the database transaction; a failure records a sanitized error while keeping the local approval and exposes one manual retry through WebStore. The .ics flow and the signed n8n contract are documented in docs/n8n-reminders.md; Google OAuth and Calendar writes remain future work.
+Migration 008 persists reminders and delivery state. N8NSettings requires HTTPS except for localhost, rejects embedded credentials and fragments, and does not follow redirects. The sender signs the Unix timestamp and exact body bytes with HMAC-SHA256, includes the idempotency key, makes one POST and never retries automatically. Delivery runs outside the database transaction; a failure records a sanitized error while keeping the local approval and exposes one manual retry through WebStore. The `.ics` flow and signed n8n contract are documented in docs/n8n-reminders.md; direct Google OAuth and provider-event synchronization remain future work.
+
+## n8n Google action verification - 5 December 2026
+
+The production n8n workflow was extended after the signed receiver and approval gate were already working. Its accepted branch now verifies the envelope and HMAC, returns an explicit acceptance response, removes idempotency keys seen in earlier executions, creates a 30-minute event in a demo Google Calendar, and sends the reviewed subject/message through a demo Gmail credential to a fixed demo recipient. The rejection branch returns `401` and performs no side effect.
+
+The verification used synthetic payloads and demo accounts only. An invalid signature returned `401`; a valid signed request returned `202`; the n8n execution then completed both Google nodes, with one event and one email observed. Earlier Calendar `404` failures remained visible in n8n and were resolved by initializing the demo calendar, selecting the authenticated calendar from n8n's list and publishing the corrected workflow. This demonstrates observable error recovery without hiding the failed runs.
+
+The workflow is optional and external to the repository. With n8n disabled, Opportunity Hunter still supports local approval and `.ics` download. Direct mailbox ingestion, app-owned Google tokens, stable provider event IDs, changed-deadline event updates, durable scheduling and automatic retries remain out of scope.
