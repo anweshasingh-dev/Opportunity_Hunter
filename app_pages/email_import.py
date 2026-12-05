@@ -1,6 +1,6 @@
 """Review an explicitly supplied email; no mailbox connection is implied."""
 
-from datetime import datetime, timezone
+from datetime import date, datetime, time, timedelta, timezone
 
 import streamlit as st
 from pydantic import ValidationError
@@ -39,34 +39,68 @@ def accept_source(source: EmailSource) -> None:
 
 paste_tab, eml_tab = st.tabs(["Paste an email", "Upload .eml"])
 
+TIMEZONE_OFFSETS: dict[str, timedelta] = {
+    "IST (+05:30)": timedelta(hours=5, minutes=30),
+    "UTC (+00:00)": timedelta(0),
+    "EST (-05:00)": timedelta(hours=-5),
+    "EDT (-04:00)": timedelta(hours=-4),
+    "PST (-08:00)": timedelta(hours=-8),
+    "PDT (-07:00)": timedelta(hours=-7),
+    "GMT (+00:00)": timedelta(0),
+    "CET (+01:00)": timedelta(hours=1),
+    "CEST (+02:00)": timedelta(hours=2),
+    "GST (+04:00)": timedelta(hours=4),
+    "SGT (+08:00)": timedelta(hours=8),
+    "JST (+09:00)": timedelta(hours=9),
+}
+
 with paste_tab:
     st.caption(
-        "Use this for a message you can see. Include the subject, sender, received timestamp "
-        "with timezone, and the relevant text."
+        "Paste the subject, sender, received date/time, and message body below."
     )
     with st.form("email_paste_form", border=True):
         subject = st.text_input("Subject", key="email_paste_subject")
         sender = st.text_input(
             "From", key="email_paste_sender", placeholder="Example Foundation <grants@example.org>",
         )
-        received = st.text_input(
-            "Received at", key="email_paste_received",
-            placeholder="2026-11-30T10:00:00+05:30",
-            help="ISO 8601 timestamp with an explicit offset. Guessing a timezone is not allowed.",
-        )
+        d_col, t_col, tz_col = st.columns([2, 2, 2])
+        with d_col:
+            received_date = st.date_input(
+                "Received date",
+                value=st.session_state.get("scenario_date") or date.today(),
+                key="email_paste_date",
+            )
+        with t_col:
+            received_time = st.time_input(
+                "Received time",
+                value=time(10, 0),
+                step=300,
+                key="email_paste_time",
+            )
+        with tz_col:
+            received_tz = st.selectbox(
+                "Timezone",
+                list(TIMEZONE_OFFSETS),
+                index=0,
+                key="email_paste_tz",
+                help="Explicit timezone shown on the email. Timezone is never guessed silently.",
+            )
         body = st.text_area("Email text", key="email_paste_body", height=240)
         paste_submitted = st.form_submit_button(
             "Read pasted email", type="primary", key="email_paste_submit",
         )
     if paste_submitted:
         try:
-            received_at = datetime.fromisoformat(received.strip())
+            if not isinstance(received_date, date) or not isinstance(received_time, time):
+                raise ValueError("Choose both a valid received date and time.")
+            offset = timezone(TIMEZONE_OFFSETS[received_tz])
+            received_at = datetime.combine(received_date, received_time, tzinfo=offset)
             source = store.email_source_from_paste(
                 subject=subject, sender=sender, received_at=received_at, body=body,
             )
         except ValueError as error:
             st.error(
-                "Check the received timestamp and the email text. "
+                "Check the received date, time, and email text. "
                 f"{error}"
             )
         else:
@@ -98,8 +132,8 @@ source = st.session_state.get("email_source")
 draft = st.session_state.get("email_draft")
 if not isinstance(source, EmailSource) or not isinstance(draft, EmailOpportunityDraft):
     st.info(
-        "No email is awaiting review. Paste an email or upload a .eml file above, or check an "
-        "official page from **Import from a page**."
+        "No email is awaiting review. Paste an email or upload a .eml file above, or cross-check an "
+        "official page from **Verify sources**."
     )
     st.stop()
 

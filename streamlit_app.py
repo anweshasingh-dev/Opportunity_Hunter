@@ -37,7 +37,7 @@ with st.sidebar:
             "- Covers 9 categories: internships, jobs, research conferences, learning, "
             "scholarships, hackathons, fellowships, grants, and competitions.\n"
             "- All changes save locally in SQLite.\n"
-            "- Use **Find opportunities** or **Import from a page** to bring in live official listings."
+            "- Use **Find opportunities** or **Verify sources** to check and bring in live official listings."
         )
 
 page = st.navigation(
@@ -46,8 +46,8 @@ page = st.navigation(
                 help="Browse categories and inspect evidence-backed eligibility."),
         st.Page("app_pages/find_opportunities.py", title="Find opportunities",
                 help="Search official sites or scan curated pages and review candidates."),
-        st.Page("app_pages/live_sources.py", title="Import from a page",
-                help="Check one pre-approved official page, inspect extracted details, and import it."),
+        st.Page("app_pages/live_sources.py", title="Verify sources",
+                help="Open a pre-approved official page, cross-check extracted details, and import it."),
         st.Page("app_pages/profile.py", title="Profile",
                 help="Edit your profile and verify facts used in eligibility checks."),
         st.Page("app_pages/documents.py", title="Documents",

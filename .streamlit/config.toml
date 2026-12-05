@@ -18,11 +18,11 @@ showWidgetBorder = true
 showSidebarBorder = true
 baseRadius = "14px"
 buttonRadius = "12px"
-font = "DM Sans:https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap"
-headingFont = "Fraunces:https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700;9..144,800&display=swap"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+headingFont = "Newsreader:https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600;6..72,700&display=swap"
 baseFontSize = 16
-headingFontSizes = ["42px", "30px", "23px", "19px", "16px", "14px"]
-headingFontWeights = [750, 700, 700, 650, 600, 600]
+headingFontSizes = ["38px", "28px", "21px", "18px", "16px", "14px"]
+headingFontWeights = [600, 600, 600, 600, 600, 600]
 paddingTop = "1.5rem"
 paddingBottom = "3rem"
 

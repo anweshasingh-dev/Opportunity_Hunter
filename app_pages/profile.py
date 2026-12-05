@@ -3,6 +3,7 @@
 import streamlit as st
 from pydantic import ValidationError
 
+from opportunity_hunter.presentation.retro import asset
 from opportunity_hunter.presentation.state import current_store, scenario_time
 from opportunity_hunter.presentation.view_models.catalog import format_value
 from opportunity_hunter.presentation.view_models.profile import (
@@ -12,12 +13,58 @@ from opportunity_hunter.presentation.view_models.profile import (
 
 store = current_store()
 profile = store.load(as_of=scenario_time()).profile
-st.title("Your profile", anchor=False)
-st.caption("Edit your profile facts and verification status. Changes immediately update your matches.")
-with st.container(horizontal=True, vertical_alignment="center"):
-    st.badge(f"Synthetic profile · Version {profile.version}", color="orange")
-    if st.button("Populate from Documents", key="profile_goto_docs"):
-        st.switch_page("app_pages/documents.py")
+
+AVATAR_PRESETS = {
+    "girl": ("Girl", str(asset("avatars/avatar_girl.png"))),
+    "boy": ("Boy", str(asset("avatars/avatar_boy.png"))),
+}
+st.session_state.setdefault("profile_avatar_choice", "girl")
+custom_avatar = st.session_state.get("profile_avatar_custom")
+choice = st.session_state.get("profile_avatar_choice", "girl")
+
+with st.container(key="profile_header"):
+    avatar_col, info_col = st.columns([1, 4.5], vertical_alignment="center", gap="medium")
+    with avatar_col:
+        with st.container(key="profile_avatar_frame"):
+            if choice == "custom" and custom_avatar is not None:
+                st.image(custom_avatar, width=132)
+            else:
+                preset_key = choice if choice in AVATAR_PRESETS else "girl"
+                st.image(AVATAR_PRESETS[preset_key][1], width=132)
+    with info_col:
+        st.title(profile.display_name, anchor=False)
+        st.caption("Edit your facts and verification status. Changes immediately update your matches.")
+        with st.container(horizontal=True, vertical_alignment="center"):
+            st.badge(f"Synthetic profile · Version {profile.version}", color="orange")
+            with st.popover("Change photo"):
+                preset_cols = st.columns(2, gap="small")
+                for col, (key, (label, path)) in zip(preset_cols, AVATAR_PRESETS.items()):
+                    with col, st.container(key=f"avatar_choice_{key}"):
+                        st.image(path, width=96)
+                        is_selected = choice == key
+                        if st.button(
+                            "Selected" if is_selected else label,
+                            key=f"avatar_select_{key}",
+                            type="primary" if is_selected else "secondary",
+                            use_container_width=True,
+                        ):
+                            st.session_state["profile_avatar_choice"] = key
+                            st.rerun()
+                uploaded_avatar = st.file_uploader(
+                    "Upload custom photo",
+                    type=["png", "jpg", "jpeg", "webp"],
+                    key="profile_avatar_upload",
+                    help="PNG, JPG, or WebP. Kept in memory for this session only.",
+                )
+                if uploaded_avatar is not None:
+                    avatar_bytes = uploaded_avatar.getvalue()
+                    if avatar_bytes and st.session_state.get("profile_avatar_custom_name") != (uploaded_avatar.name, len(avatar_bytes)):
+                        st.session_state["profile_avatar_custom"] = avatar_bytes
+                        st.session_state["profile_avatar_custom_name"] = (uploaded_avatar.name, len(avatar_bytes))
+                        st.session_state["profile_avatar_choice"] = "custom"
+                        st.rerun()
+            if st.button("Populate from Documents", key="profile_goto_docs"):
+                st.switch_page("app_pages/documents.py")
 
 if not st.session_state["editor_loaded"]:
     for key, value in editor_defaults(profile).items():
@@ -34,12 +81,15 @@ if st.session_state["editor_base_version"] != profile.version:
 # Input changes update only the session draft. A native form would discard its
 # unsent client-only values on navigation; database writes still require Save.
 with st.container(border=True, key="profile_editor"):
-    st.subheader("Direction", anchor=False)
-    st.text_input("Demo display name", key="profile_name", persist_state="session")
-    st.text_input(
-        "Opportunity interests", key="profile_goals", persist_state="session",
-        help="Comma-separated goals, such as internships, research conferences, learning, jobs.",
-    )
+    st.subheader("Basic details", anchor=False)
+    name_col, goals_col = st.columns(2)
+    with name_col:
+        st.text_input("Demo display name", key="profile_name", persist_state="session")
+    with goals_col:
+        st.text_input(
+            "Opportunity interests", key="profile_goals", persist_state="session",
+            help="Comma-separated goals, such as internships, research conferences, learning, jobs.",
+        )
     st.subheader("Education and experience", anchor=False)
     left, right = st.columns(2)
     for index, (field, label) in enumerate(TEXT_INPUTS.items()):
@@ -66,11 +116,15 @@ with st.container(border=True, key="profile_editor"):
                 placeholder="Not provided",
             )
     st.subheader("Skills and research", anchor=False)
-    st.caption("Separate list entries with commas. Leave an unknown field blank.")
     left, right = st.columns(2)
     for index, (field, label) in enumerate(LIST_INPUTS.items()):
         with (left if index % 2 == 0 else right):
-            st.text_input(label, key=f"profile_{field.value}", persist_state="session")
+            st.text_input(
+                label,
+                key=f"profile_{field.value}",
+                persist_state="session",
+                help="Separate entries with commas. Leave blank if unknown.",
+            )
     st.checkbox(
         "Confirm these demo facts for eligibility checks",
         key="profile_confirm", persist_state="session",
@@ -99,12 +153,12 @@ if submitted:
         st.session_state["flash"] = f"Profile version {updated.version} saved. Your matches now use these facts."
         st.rerun()
 
-st.subheader("Saved evidence", anchor=False)
-st.caption("This table reflects the saved profile. Unsubmitted edits remain in the form.")
-st.dataframe(
-    [{"Fact": fact.field.value.replace("_", " ").capitalize(),
-      "Value": format_value(fact.value), "Verification": fact.verification.value.capitalize(),
-      "Evidence": fact.evidence_type.value.replace("_", " ").capitalize()}
-     for fact in profile.facts],
-    hide_index=True, alt="Saved synthetic profile facts and their verification states",
-)
+with st.expander("Saved evidence & verification state"):
+    st.caption("Reflects the saved profile. Unsubmitted edits remain in the form above.")
+    st.dataframe(
+        [{"Fact": fact.field.value.replace("_", " ").capitalize(),
+          "Value": format_value(fact.value), "Verification": fact.verification.value.capitalize(),
+          "Evidence": fact.evidence_type.value.replace("_", " ").capitalize()}
+         for fact in profile.facts],
+        hide_index=True, alt="Saved synthetic profile facts and their verification states",
+    )

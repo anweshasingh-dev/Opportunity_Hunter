@@ -11,8 +11,9 @@ The remaining Open Doodles illustration has its original pink accent changed to 
 | Compass animation | User-supplied `Compass.lottie` | Sidebar brand beside Opportunity Hunter | `animations/Compass.lottie` | Local archive in `st.html` using the official dotLottie web component | User-provided asset; redistribution licence not specified |
 | Sitting reading illustration | https://opendoodles.s3-us-west-1.amazonaws.com/sitting-reading.svg | Saved empty state | `illustrations/sitting-reading.svg` | Local `st.image` | Open Doodles CC0 |
 | Compass icon | Project-authored geometric SVG | Browser tab icon | `icons/compass.svg` | Local `st.set_page_config` favicon | Project asset |
+| Pixel desk avatars (girl & boy) | User-supplied pixel illustrations (cropped to 512×512) | Profile avatar picker | `avatars/avatar_girl.png`, `avatars/avatar_boy.png` | Local `st.image` | User-provided asset; redistribution licence not specified |
 | dotLottie player | https://unpkg.com/@lottiefiles/dotlottie-wc@0.9.28/dist/dotlottie-wc.js | Renders the Discover animation | JavaScript module | Pinned official LottieFiles web component | MIT, https://github.com/LottieFiles/dotlottie-web |
-| Fraunces, DM Sans, Caveat | https://fonts.google.com/specimen/Fraunces ; https://fonts.google.com/specimen/DM+Sans ; https://fonts.google.com/specimen/Caveat | Headings, body, accent | Web fonts | Streamlit theme and CSS | Google Fonts OFL; served by Google Fonts |
+| Newsreader, Inter, Caveat | https://fonts.google.com/specimen/Newsreader ; https://fonts.google.com/specimen/Inter ; https://fonts.google.com/specimen/Caveat | Headings, body, accent | Web fonts | Streamlit theme and CSS | Google Fonts OFL; served by Google Fonts |
 
 ## Components
 

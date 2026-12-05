@@ -1,5 +1,6 @@
 """Browser workflows for email review and approval-gated reminders."""
 
+from datetime import date, time
 import tempfile
 import unittest
 from pathlib import Path
@@ -48,9 +49,9 @@ class ReviewedWorkflowUITests(unittest.TestCase):
         self.app.text_input(key="email_paste_sender").set_value(
             "Example Foundation <grants@example.org>",
         )
-        self.app.text_input(key="email_paste_received").set_value(
-            "2026-11-30T10:00:00+05:30",
-        )
+        self.app.date_input(key="email_paste_date").set_value(date(2026, 11, 30))
+        self.app.time_input(key="email_paste_time").set_value(time(10, 0))
+        self.app.selectbox(key="email_paste_tz").select("IST (+05:30)")
         self.app.text_area(key="email_paste_body").set_value(BODY)
         self.app.button(key="email_paste_submit").click().run()
         self.assertFalse(self.app.exception)

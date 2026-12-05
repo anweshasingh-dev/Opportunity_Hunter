@@ -10,12 +10,12 @@ from opportunity_hunter.presentation.view_models.catalog import CATEGORY_LABELS
 from opportunity_hunter.presentation.components.import_review import render_import_receipt, render_import_review
 from opportunity_hunter.presentation.state import current_store
 
-st.title("Import from a page", anchor=False)
-st.caption("Check one pre-approved official page, inspect extracted rules, and add it to Discover.")
-with st.expander("How page import works"):
+st.title("Verify sources", anchor=False)
+st.caption("Open an official page, cross-check extracted rules and dates against the source, and add it to Discover.")
+with st.expander("How source verification works"):
     st.markdown(
-        "- Pick one pre-approved official page below and fetch its text.\n"
-        "- Gemini extracts title, description, requirements, and deadlines with verbatim quotes.\n"
+        "- Select a pre-approved official source below or open its link directly to inspect it yourself.\n"
+        "- Fetch & extract pulls the page text and checks every title, description, requirement, and deadline against a verbatim quote.\n"
         "- Nothing is added to **Discover** until you review and confirm."
     )
 
@@ -82,7 +82,11 @@ if preview is not None:
                 st.text("Not stated in the extracted information.")
             else:
                 st.text(field.value)
-                st.text(field.quote)
+                if " ".join(field.quote.split()) != " ".join(field.value.split()):
+                    st.caption("Source quote")
+                    st.text(field.quote)
+                else:
+                    st.caption("Quoted verbatim from the page")
 
     st.subheader("Requirements quoted from the page", anchor=False)
     if item.requirements:

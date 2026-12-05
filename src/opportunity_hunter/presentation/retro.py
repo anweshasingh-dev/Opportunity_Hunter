@@ -20,8 +20,8 @@ def inject_retro_style() -> None:
   --retro-secondary-hover: #B8D9D1;
   --retro-secondary-ink: #173C49;
 }
-h1, h2, h3 { letter-spacing: -0.035em; }
-h1 { line-height: 1.06 !important; }
+h1, h2, h3, h4, h5, h6 { letter-spacing: -0.02em; }
+h1 { line-height: 1.1 !important; }
 p { line-height: 1.5; }
 .st-key-retro_brand { padding: .15rem 0 .35rem; }
 .st-key-retro_brand h1 { margin: 0; font-size: 1.55rem; line-height: 1.05; }
@@ -144,6 +144,29 @@ p { line-height: 1.5; }
   border-radius: 12px;
   padding: .65rem 1rem;
   margin-bottom: 1rem;
+}
+.st-key-profile_header {
+  margin: .2rem 0 1rem;
+}
+.st-key-profile_avatar_frame [data-testid="stImage"] img {
+  width: 132px !important;
+  height: 132px !important;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border: 2px solid var(--retro-ink);
+  border-radius: 22px;
+  box-shadow: 4px 4px 0 var(--retro-ink);
+  background: #EBF3F6;
+  display: block;
+}
+[class*="st-key-avatar_choice_"] [data-testid="stImage"] img {
+  width: 100% !important;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border: 1.5px solid var(--retro-ink);
+  border-radius: 12px;
+  background: #EBF3F6;
+  display: block;
 }
 button[data-testid="stBaseButton-primary"],
 button[data-testid="stBaseButton-primaryFormSubmit"] {
