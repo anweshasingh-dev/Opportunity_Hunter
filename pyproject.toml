@@ -25,6 +25,7 @@ dev = ["ty"]
 
 [project.scripts]
 opportunity-hunter = "opportunity_hunter.cli:main"
+opportunity-hunter-reminders = "opportunity_hunter.reminder_worker:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

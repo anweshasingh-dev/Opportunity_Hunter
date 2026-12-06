@@ -83,11 +83,10 @@ class ReviewedWorkflowTests(unittest.TestCase):
         )
         self.assertEqual(proposal.status, ReminderStatus.PROPOSED)
         approved = self.store.approve_reminder(
-            proposal.id, now=self.now, send_to_n8n=False,
+            proposal.id, now=self.now,
         )
-        self.assertEqual(approved.proposal.status, ReminderStatus.APPROVED)
-        self.assertIsNone(approved.proposal.delivered_at)
-        self.assertIsNone(approved.delivery_error)
+        self.assertEqual(approved.status, ReminderStatus.APPROVED)
+        self.assertIsNone(approved.delivered_at)
 
         with patch(
             "opportunity_hunter.infrastructure.web_store.N8NSettings.from_environment",
@@ -106,6 +105,27 @@ class ReviewedWorkflowTests(unittest.TestCase):
             send.call_args.kwargs["idempotency_key"], proposal.idempotency_key,
         )
 
+    def test_approved_reminder_can_be_armed_without_sending_early(self) -> None:
+        self.store.set_saved("internship-eligible", saved=True)
+        application = self.store.start_application(
+            "internship-eligible", as_of=self.as_of,
+        ).workspace
+        proposal = self.store.propose_reminder(
+            application.id, "primary", now=self.now,
+        )
+        with patch(
+            "opportunity_hunter.infrastructure.web_store.N8NWebhookSender.send",
+        ) as send:
+            scheduled = self.store.approve_reminder(
+                proposal.id,
+                now=self.now,
+                automatic_delivery=True,
+            )
+        self.assertTrue(scheduled.automatic_delivery)
+        self.assertIsNotNone(scheduled.remind_at)
+        self.assertIsNone(scheduled.delivered_at)
+        send.assert_not_called()
+
     def test_delivery_failure_keeps_approval_and_requires_manual_retry(self) -> None:
         self.store.set_saved("internship-eligible", saved=True)
         application = self.store.start_application(
@@ -122,9 +142,8 @@ class ReviewedWorkflowTests(unittest.TestCase):
             "opportunity_hunter.infrastructure.web_store.N8NWebhookSender.send",
             side_effect=N8NDeliveryError("The webhook rejected the reminder with HTTP 503."),
         ):
-            failed = self.store.approve_reminder(
-                proposal.id, now=self.now, send_to_n8n=True,
-            )
+            self.store.approve_reminder(proposal.id, now=self.now)
+            failed = self.store.retry_reminder_delivery(proposal.id, now=self.now)
         self.assertEqual(failed.proposal.status, ReminderStatus.APPROVED)
         self.assertEqual(failed.proposal.delivery_attempts, 1)
         self.assertIsNone(failed.proposal.delivered_at)

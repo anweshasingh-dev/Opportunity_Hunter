@@ -1,6 +1,7 @@
-"""SQLite persistence for approval-gated reminder proposals."""
+"""SQLite persistence and atomic claiming for approved reminder proposals."""
 
 import sqlite3
+from datetime import datetime
 
 from opportunity_hunter.domain.models.reminder import ReminderProposal, ReminderStatus
 
@@ -34,14 +35,19 @@ class SQLiteReminderRepository:
         self.connection.execute(
             "INSERT INTO reminder_proposals"
             "(id, profile_id, workspace_id, opportunity_id, deadline_id, deadline_at, "
-            "status, idempotency_key, created_at, payload) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
-            "ON CONFLICT(id) DO UPDATE SET status=excluded.status, payload=excluded.payload",
+            "status, idempotency_key, created_at, remind_at, automatic_delivery, "
+            "delivery_attempts, payload) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+            "ON CONFLICT(id) DO UPDATE SET status=excluded.status, "
+            "remind_at=excluded.remind_at, automatic_delivery=excluded.automatic_delivery, "
+            "delivery_attempts=excluded.delivery_attempts, payload=excluded.payload",
             (
                 proposal.id, proposal.profile_id, proposal.workspace_id,
                 proposal.opportunity_id, proposal.deadline_id,
                 proposal.deadline_at.isoformat(), proposal.status.value,
                 proposal.idempotency_key, proposal.created_at.isoformat(),
+                proposal.remind_at.isoformat() if proposal.remind_at else None,
+                int(proposal.automatic_delivery), proposal.delivery_attempts,
                 proposal.model_dump_json(),
             ),
         )
@@ -73,3 +79,40 @@ class SQLiteReminderRepository:
             (profile_id,),
         )
         return tuple(ReminderProposal.model_validate_json(row["payload"]) for row in rows)
+
+    def claim_due(
+        self, *, now: datetime, limit: int = 50,
+    ) -> tuple[ReminderProposal, ...]:
+        """Disarm and return due reminders in one write statement.
+
+        The claim happens before any network call, so overlapping workers cannot
+        send the same reminder. A crashed worker leaves the reminder disarmed for
+        deliberate manual recovery instead of an unsafe automatic retry.
+        """
+        if not 1 <= limit <= 200:
+            raise ValueError("reminder claim limit must be between 1 and 200")
+        rows = self.connection.execute(
+            "UPDATE reminder_proposals SET automatic_delivery=0 "
+            "WHERE id IN ("
+            "SELECT id FROM reminder_proposals "
+            "WHERE status=? AND automatic_delivery=1 AND delivery_attempts=0 "
+            "AND remind_at IS NOT NULL AND remind_at<=? AND deadline_at>? "
+            "ORDER BY remind_at, created_at, id LIMIT ?"
+            ") AND automatic_delivery=1 RETURNING payload",
+            (ReminderStatus.APPROVED.value, now.isoformat(), now.isoformat(), limit),
+        ).fetchall()
+        claimed: list[ReminderProposal] = []
+        for row in rows:
+            proposal = ReminderProposal.model_validate_json(row["payload"])
+            updated = ReminderProposal.model_validate({
+                **proposal.model_dump(), "automatic_delivery": False,
+            })
+            self.connection.execute(
+                "UPDATE reminder_proposals SET payload=? WHERE id=?",
+                (updated.model_dump_json(), updated.id),
+            )
+            claimed.append(updated)
+        return tuple(sorted(
+            claimed,
+            key=lambda item: (item.remind_at or item.deadline_at, item.created_at, item.id),
+        ))

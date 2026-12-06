@@ -90,14 +90,14 @@ Email import accepts one pasted message or one `.eml` file up to 5 MB. Attachmen
 
 Applications offers a downloadable `.ics` file for a reviewed fixed primary deadline. It is download-only and does not create an event in Google Calendar. The stable UID is derived from the opportunity and deadline; rolling or unknown deadlines are rejected.
 
-**Prepare reminder proposal** creates a local message from the current checklist and deadline. Review the exact subject, message, payload hash and idempotency key, then approve or deny. Approval alone never sends. To enable optional n8n delivery, set:
+**Prepare reminder proposal** creates a local message from the current checklist, deadline and selected 1/3/7/14-day lead time. Review the exact subject, message, reminder time, payload hash and idempotency key, then approve or deny. Checking **Automatically email this exact message at the reminder time** arms the approved reminder; the worker sends it later without another click. Approval remains a one-time authorization for the exact message and schedule. To enable optional n8n delivery, set:
 
 ~~~dotenv
 N8N_WEBHOOK_URL=https://your-n8n.example.com/webhook/opportunity-reminder
 N8N_WEBHOOK_SECRET=a-long-random-shared-secret
 ~~~
 
-HTTPS is required except for localhost. Then approval shows a separate opt-in checkbox. The app sends one signed POST with no redirects or automatic retries; any 2xx means n8n accepted the payload, not that a person received a message. Failures keep the local approval and expose one manual retry. The signature header, receiver example and idempotency rules are in [docs/n8n-reminders.md](docs/n8n-reminders.md). Without these values, reminders remain local.
+HTTPS is required except for localhost. Then approval shows the automatic-delivery checkbox. Invoke `uv run opportunity-hunter-reminders --db data/web_demo.db --json` every five minutes with Windows Task Scheduler or the host scheduler. The worker sends one signed POST with no redirects or automatic retries; any 2xx means n8n accepted the payload, not that a person received a message. Failures keep the local approval and expose one manual retry. Output containing `"claimed": 0` and no failures means the check succeeded but nothing was due. The worker and Streamlit must use the same database path. The signature header, receiver example and idempotency rules are in [docs/n8n-reminders.md](docs/n8n-reminders.md). Without these values, reminders remain local.
 
 Set the sidebar scenario date to today when reviewing live opportunities; the initial date remains fixed for repeatable synthetic scenarios. Importing the same reviewed preview again is idempotent. A refreshed source can create a new immutable snapshot without duplicating the listing, and an older preview cannot replace a newer source.
 
@@ -118,7 +118,7 @@ The implemented adapter calls POST /v1/searches for candidate links. OfficialPag
 
 ### n8n — optional approved reminder delivery
 
-The implemented adapter sends one signed HTTPS POST for a locally approved reminder proposal. Use n8n Cloud or a self-hosted instance, protect the webhook with a long random shared secret, verify the signature and timestamp before any side effect, and store the `Idempotency-Key` so a duplicate delivery does not repeat the action. Keep the workflow behind an adapter so the product still works without it. The hackathon offer is limited to a new n8n Cloud subscription and must be redeemed by 9 December 2026. See [docs/n8n-reminders.md](docs/n8n-reminders.md).
+The implemented worker sends one signed HTTPS POST for a due, armed and locally approved reminder proposal. Use n8n Cloud or a self-hosted instance, protect the webhook with a long random shared secret, verify the signature and timestamp before any side effect, and store the `Idempotency-Key` so a duplicate delivery does not repeat the action. The existing n8n workflow does not need a Wait or Schedule Trigger node: the local worker waits until `remind_at`, then calls the webhook. Keep the workflow behind an adapter so the product still works without it. The hackathon offer is limited to a new n8n Cloud subscription and must be redeemed by 9 December 2026. See [docs/n8n-reminders.md](docs/n8n-reminders.md).
 
 For the verified demo, configure the downstream workflow in this order: raw-body Webhook, signature preparation, HMAC-SHA256, constant-time verification, true/false routing, accepted/rejected webhook responses, cross-execution duplicate removal, Google Calendar event creation and Gmail message sending. Use only demo Google accounts. Select the Calendar from the authenticated account's list, keep the Gmail recipient fixed to the demo address, and grant the narrowest available Gmail send permission. Do not put Google tokens or the shared HMAC secret in workflow fields, logs, screenshots or this repository.
 

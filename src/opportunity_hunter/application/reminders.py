@@ -1,7 +1,7 @@
 """Local reminder proposals that require explicit human approval."""
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from opportunity_hunter.application.ports import (
@@ -70,12 +70,13 @@ def build_reminder_message(
 def reminder_webhook_payload(proposal: ReminderProposal) -> dict[str, object]:
     """Minimal delivery payload; no profile facts or credentials are included."""
     return {
-        "schema_version": "1.0",
+        "schema_version": "1.1",
         "proposal_id": proposal.id,
         "workspace_id": proposal.workspace_id,
         "opportunity_id": proposal.opportunity_id,
         "deadline_id": proposal.deadline_id,
         "deadline_at": proposal.deadline_at.isoformat(),
+        "remind_at": proposal.remind_at.isoformat() if proposal.remind_at else None,
         "subject": proposal.subject,
         "message": proposal.message,
         "payload_hash": proposal.payload_hash,
@@ -98,8 +99,11 @@ class ReminderService:
 
     def propose(
         self, profile_id: str, workspace_id: str, deadline_id: str, *, now: datetime,
+        lead_time: timedelta = timedelta(days=3),
     ) -> ReminderProposal:
         aware_datetime(now)
+        if not timedelta(hours=1) <= lead_time <= timedelta(days=30):
+            raise ReminderError("Choose a reminder lead time between 1 hour and 30 days.")
         workspace = self.workspaces.get(workspace_id)
         if workspace is None or workspace.profile_id != profile_id:
             raise ReminderError("The application workspace is unavailable.")
@@ -121,11 +125,15 @@ class ReminderService:
             )
         if deadline.at <= now:
             raise ReminderError("This deadline has already passed; no reminder can be prepared.")
+        # Keep the target stable even when it is already in the past. In that
+        # case the approved reminder is simply due on the worker's next run.
+        remind_at = deadline.at - lead_time
         subject, message = build_reminder_message(workspace, opportunity, deadline)
         payload_hash = reminder_payload_hash(
             profile_id=profile_id, workspace_id=workspace.id,
             opportunity_id=opportunity.id, deadline_id=deadline.id,
             deadline_at=deadline.at, subject=subject, message=message,
+            remind_at=remind_at,
         )
         key = reminder_idempotency_key(workspace.id, deadline.id, payload_hash)
         existing = self.reminders.get_by_idempotency_key(key)
@@ -148,6 +156,7 @@ class ReminderService:
             idempotency_key=key,
             status=ReminderStatus.PROPOSED,
             created_at=now,
+            remind_at=remind_at,
         )
         self.reminders.save(proposal)
         self.activity.save(ActivityEvent(
@@ -165,8 +174,11 @@ class ReminderService:
 
     def review(
         self, profile_id: str, proposal_id: str, *, approved: bool, now: datetime,
+        automatic_delivery: bool = False,
     ) -> ReminderProposal:
         aware_datetime(now)
+        if automatic_delivery and not approved:
+            raise ReminderError("Only an approved reminder can be scheduled for delivery.")
         proposal = self._owned(profile_id, proposal_id)
         if proposal.status != ReminderStatus.PROPOSED:
             raise ReminderError("Only a proposed reminder can be reviewed.")
@@ -180,6 +192,7 @@ class ReminderService:
             **proposal.model_dump(),
             "status": ReminderStatus.APPROVED if approved else ReminderStatus.DENIED,
             "reviewed_at": now,
+            "automatic_delivery": automatic_delivery,
         })
         self.reminders.save(updated)
         self.activity.save(ActivityEvent(
@@ -190,7 +203,12 @@ class ReminderService:
             description=(
                 f"{updated.subject}\n"
                 + (
-                    "The exact payload is approved. Delivery is a separate explicit action."
+                    (
+                        f"The exact payload is approved and scheduled for automatic delivery "
+                        f"at {updated.remind_at.isoformat()}."
+                        if automatic_delivery and updated.remind_at is not None else
+                        "The exact payload is approved. Delivery is a separate explicit action."
+                    )
                     if approved else "No message will be sent for this proposal."
                 )
             ),
@@ -208,7 +226,9 @@ class ReminderService:
                 and proposal.deadline_at <= now
             ):
                 updated = ReminderProposal.model_validate({
-                    **proposal.model_dump(), "status": ReminderStatus.EXPIRED,
+                    **proposal.model_dump(),
+                    "status": ReminderStatus.EXPIRED,
+                    "automatic_delivery": False,
                 })
                 self.reminders.save(updated)
                 expired.append(updated)
@@ -243,6 +263,7 @@ class ReminderService:
             "delivery_attempted_at": now,
             "delivered_at": now if delivered else None,
             "delivery_error": safe_error,
+            "automatic_delivery": False,
         })
         self.reminders.save(updated)
         self.activity.save(ActivityEvent(

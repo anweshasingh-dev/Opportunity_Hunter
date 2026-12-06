@@ -336,6 +336,10 @@ Delivered a verified-fact allowlist, provider-neutral citation-selection contrac
 
 Next: add changed-deadline recovery and visible diff/re-evaluation for approved reminders, then evaluate the documented Google integrations after the hackathon.
 
+## Automatic approved reminders - 6 December 2026
+
+Added selectable 1/3/7/14-day reminder times, one-time approval that can arm automatic delivery, migration 009, atomic due-reminder claiming and the `opportunity-hunter-reminders` one-shot worker. The host scheduler runs the worker periodically; the existing n8n workflow remains the signed, deduplicated immediate receiver. Automatic delivery never bypasses approval and never retries a failed request on its own.
+
 ## Reviewed ingestion and reminder delivery evidence - 3 December 2026
 
 Delivered quote-backed document extraction for text, DOCX, PDFs and images, with optional Tesseract OCR and explicit failure when the binary is absent; confirmed preference drafts that are displayed separately from eligibility; reviewed pasted/`.eml` email import with source evidence, timestamp-aware updates and duplicate prevention; download-only `.ics` deadline files with stable UIDs; local reminder proposals, exact-payload approval/denial/expiry, and optional signed n8n delivery with one manual retry after failure.

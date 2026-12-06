@@ -599,3 +599,9 @@ The production n8n workflow was extended after the signed receiver and approval 
 The verification used synthetic payloads and demo accounts only. An invalid signature returned `401`; a valid signed request returned `202`; the n8n execution then completed both Google nodes, with one event and one email observed. Earlier Calendar `404` failures remained visible in n8n and were resolved by initializing the demo calendar, selecting the authenticated calendar from n8n's list and publishing the corrected workflow. This demonstrates observable error recovery without hiding the failed runs.
 
 The workflow is optional and external to the repository. With n8n disabled, Opportunity Hunter still supports local approval and `.ics` download. Direct mailbox ingestion, app-owned Google tokens, stable provider event IDs, changed-deadline event updates, durable scheduling and automatic retries remain out of scope.
+
+## Automatic approved reminder dispatch - 6 December 2026
+
+Migration 009 adds `remind_at`, `automatic_delivery` and indexed delivery-attempt state. The chosen reminder time is part of the payload hash, so approval authorizes both the exact message and schedule. Approval can arm one automatic attempt; it does not send during the approval transaction.
+
+The one-shot `opportunity-hunter-reminders` worker atomically claims due reminders before making network calls, which prevents overlapping worker processes from sending the same proposal. It then uses the existing signed n8n adapter and records success or a sanitized failure. A claim is disarmed before delivery and never retries automatically; manual recovery reuses the stable idempotency key. The host scheduler invokes the worker periodically, while n8n remains the immediate signed receiver and needs no Wait node.

@@ -3,7 +3,7 @@
 import os
 from dataclasses import dataclass
 from typing import ClassVar
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from opportunity_hunter.application.calendar_files import (
@@ -121,7 +121,7 @@ class Workspace:
 
 
 class WebStore:
-    schema_version: ClassVar[int] = 8
+    schema_version: ClassVar[int] = 9
 
     def __init__(self, settings: WebSettings) -> None:
         self.settings = settings
@@ -345,22 +345,22 @@ class WebStore:
 
     def propose_reminder(
         self, workspace_id: str, deadline_id: str, *, now: datetime,
+        lead_time: timedelta = timedelta(days=3),
     ) -> ReminderProposal:
         with self.database.transaction() as connection:
             return self._reminders(connection).propose(
                 DEMO_PROFILE_ID, workspace_id, deadline_id, now=now,
+                lead_time=lead_time,
             )
 
     def approve_reminder(
-        self, proposal_id: str, *, now: datetime, send_to_n8n: bool,
-    ) -> ReminderDeliveryResult:
+        self, proposal_id: str, *, now: datetime, automatic_delivery: bool = False,
+    ) -> ReminderProposal:
         with self.database.transaction() as connection:
-            approved = self._reminders(connection).review(
+            return self._reminders(connection).review(
                 DEMO_PROFILE_ID, proposal_id, approved=True, now=now,
+                automatic_delivery=automatic_delivery,
             )
-        if not send_to_n8n or approved.delivered_at is not None:
-            return ReminderDeliveryResult(approved)
-        return self._deliver_reminder(approved, now=now)
 
     def deny_reminder(self, proposal_id: str, *, now: datetime) -> ReminderProposal:
         with self.database.transaction() as connection:
@@ -418,8 +418,8 @@ class WebStore:
                 "Approvals are stored locally and nothing is sent."
             )
         return True, (
-            "Signed n8n delivery is configured. Nothing is sent until you approve an exact "
-            "reminder and choose delivery."
+            "Signed n8n delivery is configured. Approved reminders can be sent now or armed "
+            "for the one-shot reminder worker."
         )
 
     def record_checks(self, *, as_of: datetime) -> int:

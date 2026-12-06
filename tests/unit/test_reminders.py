@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from datetime import datetime, timedelta
 from pathlib import Path
+from unittest.mock import Mock
 
 from pydantic import ValidationError
 
@@ -35,6 +36,8 @@ from opportunity_hunter.infrastructure.persistence.reminder_repository import (
 from opportunity_hunter.infrastructure.persistence.saved_match_repository import (
     SQLiteSavedMatchRepository,
 )
+from opportunity_hunter.infrastructure.n8n import N8NSettings
+from opportunity_hunter.infrastructure.reminder_dispatch import dispatch_due_reminders
 from tests.support import fixtures
 
 
@@ -117,6 +120,14 @@ class ReminderServiceTests(unittest.TestCase):
                 sum(event.kind.value == "reminder_proposed" for event in events), 1,
             )
 
+    def test_proposal_inside_lead_window_stays_idempotent_and_due(self) -> None:
+        inside_window = self.deadline.at - timedelta(days=2)
+        first = self.propose(now=inside_window)
+        second = self.propose(now=inside_window + timedelta(minutes=5))
+        self.assertEqual(first, second)
+        assert first.remind_at is not None
+        self.assertLess(first.remind_at, inside_window)
+
     def test_approval_and_denial_are_explicit_and_final(self) -> None:
         proposal = self.propose()
         with self.database.transaction() as connection:
@@ -198,6 +209,50 @@ class ReminderServiceTests(unittest.TestCase):
             )
             self.assertEqual(again.delivery_attempts, 2)
 
+    def test_approved_automatic_reminder_is_claimed_and_delivered_once(self) -> None:
+        proposal = self.propose()
+        self.assertEqual(proposal.remind_at, self.deadline.at - timedelta(days=3))
+        with self.database.transaction() as connection:
+            approved = self.service(connection).review(
+                self.profile.id,
+                proposal.id,
+                approved=True,
+                automatic_delivery=True,
+                now=self.now + timedelta(hours=1),
+            )
+            self.assertTrue(approved.automatic_delivery)
+            assert approved.remind_at is not None
+            self.assertEqual(
+                SQLiteReminderRepository(connection).claim_due(
+                    now=approved.remind_at - timedelta(seconds=1),
+                ),
+                (),
+            )
+
+        sender = Mock()
+        settings = N8NSettings(
+            webhook_url="https://n8n.example.org/webhook/reminders",
+            secret="local-secret",
+        )
+        first = dispatch_due_reminders(
+            self.database, settings, now=approved.remind_at, sender=sender,
+        )
+        second = dispatch_due_reminders(
+            self.database,
+            settings,
+            now=approved.remind_at + timedelta(minutes=1),
+            sender=sender,
+        )
+        self.assertEqual((first.claimed, first.delivered, first.failed), (1, 1, 0))
+        self.assertEqual(second.claimed, 0)
+        sender.send.assert_called_once()
+        with self.database.transaction() as connection:
+            stored = SQLiteReminderRepository(connection).get(proposal.id)
+        assert stored is not None
+        self.assertFalse(stored.automatic_delivery)
+        self.assertEqual(stored.delivery_attempts, 1)
+        self.assertIsNotNone(stored.delivered_at)
+
     def test_payload_hash_detects_a_changed_message(self) -> None:
         proposal = self.propose()
         with self.assertRaisesRegex(ValidationError, "payload hash"):
@@ -208,6 +263,6 @@ class ReminderServiceTests(unittest.TestCase):
             profile_id=proposal.profile_id, workspace_id=proposal.workspace_id,
             opportunity_id=proposal.opportunity_id, deadline_id=proposal.deadline_id,
             deadline_at=proposal.deadline_at, subject=proposal.subject,
-            message=proposal.message,
+            message=proposal.message, remind_at=proposal.remind_at,
         )
         self.assertEqual(proposal.payload_hash, expected)

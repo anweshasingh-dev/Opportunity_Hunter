@@ -26,6 +26,7 @@ class ReminderStatus(StrEnum):
 def reminder_payload_hash(
     *, profile_id: str, workspace_id: str, opportunity_id: str, deadline_id: str,
     deadline_at: datetime, subject: str, message: str,
+    remind_at: datetime | None = None,
 ) -> str:
     payload = {
         "profile_id": profile_id,
@@ -36,6 +37,10 @@ def reminder_payload_hash(
         "subject": subject,
         "message": message,
     }
+    # Keep old persisted proposals valid while binding every newly scheduled
+    # proposal to its exact delivery time.
+    if remind_at is not None:
+        payload["remind_at"] = remind_at.isoformat()
     return sha256(
         json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
     ).hexdigest()
@@ -67,9 +72,12 @@ class ReminderProposal(DomainModel):
     delivery_attempted_at: datetime | None = None
     delivered_at: datetime | None = None
     delivery_error: NonEmptyText | None = None
+    remind_at: datetime | None = None
+    automatic_delivery: StrictBool = False
 
     @field_validator(
         "deadline_at", "created_at", "reviewed_at", "delivery_attempted_at", "delivered_at",
+        "remind_at",
     )
     @classmethod
     def validate_timestamps(cls, value: datetime | None) -> datetime | None:
@@ -85,6 +93,7 @@ class ReminderProposal(DomainModel):
             deadline_at=self.deadline_at,
             subject=self.subject,
             message=self.message,
+            remind_at=self.remind_at,
         )
         if self.payload_hash != expected_hash:
             raise ValueError("the reminder payload hash does not match the exact message")
@@ -94,6 +103,8 @@ class ReminderProposal(DomainModel):
             raise ValueError("the reminder idempotency key does not match its payload")
         if self.deadline_at <= self.created_at:
             raise ValueError("a reminder proposal must be created before its deadline")
+        if self.remind_at is not None and self.remind_at >= self.deadline_at:
+            raise ValueError("the reminder time must be before the deadline")
         if self.reviewed_at is not None and self.reviewed_at < self.created_at:
             raise ValueError("review time cannot precede proposal creation")
         if self.status == ReminderStatus.PROPOSED:
@@ -105,6 +116,8 @@ class ReminderProposal(DomainModel):
                 or self.delivered_at is not None or self.delivery_error is not None
             ):
                 raise ValueError("a proposed reminder cannot have delivery history")
+            if self.automatic_delivery:
+                raise ValueError("a proposed reminder cannot be armed for delivery")
         if self.status == ReminderStatus.DENIED:
             if self.reviewed_at is None:
                 raise ValueError("a denied reminder requires a review time")
@@ -116,6 +129,11 @@ class ReminderProposal(DomainModel):
                 raise ValueError("a denied reminder cannot have delivery history")
         if self.status == ReminderStatus.APPROVED and self.reviewed_at is None:
             raise ValueError("an approved reminder requires a review time")
+        if self.automatic_delivery:
+            if self.status != ReminderStatus.APPROVED or self.remind_at is None:
+                raise ValueError("automatic delivery requires an approved scheduled reminder")
+            if self.delivery_attempts or self.delivered_at is not None:
+                raise ValueError("an attempted reminder cannot remain armed for delivery")
         if (self.delivery_attempts > 0) != (self.delivery_attempted_at is not None):
             raise ValueError("delivery attempts and their timestamp must agree")
         if self.delivery_error is not None and not self.delivery_requested:

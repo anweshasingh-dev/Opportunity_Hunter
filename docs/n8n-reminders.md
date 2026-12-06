@@ -2,11 +2,23 @@
 
 ## What is implemented
 
-The app prepares a reminder proposal locally from an application checklist and
-the reviewed primary deadline. Nothing is sent when the proposal is created.
-After a human approves the exact message, the user can separately choose **Send
-this exact message to n8n after approval**. Only then does the app make one
-signed HTTPS request.
+The app prepares a reminder proposal locally from an application checklist,
+the reviewed primary deadline and a chosen lead time. Nothing is sent when the
+proposal is created. The exact `remind_at` time is included in the payload hash,
+so changing the message or schedule requires a new approval.
+
+After a human approves the exact message, they can arm **Automatically email
+this exact message at the reminder time**. A one-shot worker claims due reminders
+and makes one signed HTTPS request. The worker never sends before `remind_at` and
+never retries automatically.
+
+### What “automatic” means
+
+Approval and automation solve different problems. Approval authorizes the exact
+message, deadline and reminder time once; automation removes the need for another
+click when that time arrives. An armed reminder is sent by the worker without any
+further review. If the checklist, deadline or reminder time changes, the payload
+hash changes and the new action needs a fresh approval.
 
 This is delivery **to n8n**, not proof that n8n sent an email or notified a
 person. Any downstream step in the n8n workflow is outside this repository and
@@ -21,7 +33,48 @@ repository or the Streamlit application. Direct mailbox import and direct
 Google API integration inside Opportunity Hunter remain unimplemented.
 
 Without n8n configuration, the approval remains local and the interface says so.
-There is no mock sender and no background retry loop.
+There is no mock sender or in-process background loop.
+
+## Run the reminder worker
+
+The worker checks the same SQLite database as the Streamlit app, sends every due
+and armed reminder once, then exits:
+
+~~~powershell
+uv run opportunity-hunter-reminders --db data/web_demo.db --json
+~~~
+
+Run it every five minutes with the host scheduler. On Windows Task Scheduler,
+create a task with these settings:
+
+- **Program:** `<project>\.venv\Scripts\opportunity-hunter-reminders.exe`
+- **Arguments:** `--db <project>\data\web_demo.db --json`
+- **Start in:** the project directory, so `.env` is found
+- **Trigger:** repeat every 5 minutes indefinitely
+
+If `OPPORTUNITY_HUNTER_DB` points the Streamlit app at another database, use the
+same path for the worker. Only one overlapping task is needed. Claiming is
+atomic, so overlapping workers cannot claim the same reminder.
+
+The worker disarms a reminder before the network call. A failed request is
+recorded and requires a manual retry in the app. If the worker process is killed
+after claiming but before recording delivery, the item also remains disarmed for
+manual recovery; this favors duplicate prevention over silent automatic retry.
+
+Example successful no-op output:
+
+~~~json
+{
+  "claimed": 0,
+  "delivered": 0,
+  "failed": 0,
+  "failures": []
+}
+~~~
+
+This is not an error. It means the database contained no approved, armed reminder
+whose `remind_at` had arrived. Confirm that the Applications page shows an armed
+reminder and that Streamlit and the worker use the same database path.
 
 ## Configuration
 
@@ -68,7 +121,8 @@ The body is compact, sorted-key JSON. Example shape:
   "opportunity_id": "example-scholarship",
   "payload_hash": "<sha256 hex>",
   "proposal_id": "<uuid>",
-  "schema_version": "1.0",
+  "remind_at": "2026-12-12T23:59:00+05:30",
+  "schema_version": "1.1",
   "subject": "Reminder: Example Scholarship — Applications",
   "workspace_id": "<uuid>"
 }
@@ -152,6 +206,12 @@ if (!valid) {
 
 ## n8n workflow notes
 
+The existing receiver workflow does not need a Wait or Schedule Trigger node.
+The local worker performs the time check and calls n8n only when the reminder is
+due. A workflow that already verifies the signature, deduplicates the request,
+creates the Calendar event and sends `body.subject` / `body.message` can remain
+unchanged. If it validates `schema_version`, allow `1.1`.
+
 1. Use a **Webhook** node with the POST method.
 2. Verify the signature before any side effect. Preserve the raw body if n8n's
    parsed JSON view cannot provide it; a mismatch means reject, not retry.
@@ -213,7 +273,8 @@ redact webhook URLs, email addresses, OAuth details and secrets.
   credits and avoid duplicate demo notifications; retain this as a manual
   release check.
 
-The app treats any 2xx as delivered to n8n. A non-2xx, timeout, connection error
+The worker does not call n8n until `remind_at`. The app treats any 2xx as
+delivered to n8n. A non-2xx, timeout, connection error
 or redirect is a failure.
 
 ## Failure and retry semantics
@@ -230,13 +291,14 @@ The Applications page then offers one explicit **Retry delivery once** action
 for an approved, undelivered proposal. The retry uses the same payload and the
 same `Idempotency-Key`, so the receiver can recognize a duplicate.
 
-A changed checklist or deadline produces a different message, payload hash and
-idempotency key. The previous approval cannot be reused for the new payload.
+A changed checklist, deadline or reminder time produces a different payload
+hash and idempotency key. The previous approval cannot be reused.
 
 ## Tests
 
 ~~~powershell
 uv run python -m unittest tests.unit.test_n8n -v
+uv run python -m unittest tests.unit.test_reminders -v
 uv run python -m unittest tests.integration.test_workflows -v
 ~~~
 
