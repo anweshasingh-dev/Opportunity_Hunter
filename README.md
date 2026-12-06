@@ -4,6 +4,12 @@ Opportunity Hunter is an evidence-backed opportunity discovery and application-p
 
 > Status: the offline catalog, deterministic eligibility, relevance ranking, four recommendation lanes, bounded live discovery, reviewed import, application checklists, verified-fact drafting, quote-backed document extraction, confirmed preferences, reviewed email import, downloadable calendar files and approval-gated reminders are implemented. An approved reminder can be armed for a chosen lead time; a one-shot worker atomically claims due reminders and delivers each exact payload once to a signed n8n webhook. The verified demo workflow deduplicates the request, creates an event in a demo Google Calendar and sends the reviewed message to a fixed demo Gmail recipient. Direct Google OAuth or mailbox access inside the app and Crustdata enrichment are not implemented; the host must schedule the worker.
 
+## App screenshots
+
+| Discover opportunities | Review and edit your profile |
+| --- | --- |
+| ![Opportunity Hunter Discover page with eligibility filters and opportunity cards](docs/screenshots/discover-desktop.png) | ![Opportunity Hunter Profile page with editable education, experience and skills](docs/screenshots/profile-desktop.png) |
+
 ## Architecture at a glance
 
 ~~~mermaid
@@ -249,4 +255,4 @@ Homingo Hackathon Edition 01 submissions close on **6 December 2026 at 11:59 pm 
 
 ## Repository state
 
-The repository is prepared for public hackathon review under the MIT License. Source code, tests, fixtures and documentation are versioned; local databases, credentials, virtual environments, screenshots and generated previews are excluded by `.gitignore`. Repository visibility and public video links must still be checked in a logged-out browser before submission.
+The repository is prepared for public hackathon review under the MIT License. Source code, tests, fixtures, documentation and curated README screenshots are versioned; local databases, credentials, virtual environments, generated screenshots and previews are excluded by `.gitignore`. Repository visibility and public video links must still be checked in a logged-out browser before submission.

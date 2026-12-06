@@ -41,6 +41,6 @@ tmp/
 Thumbs.db
 
 # Generated demo artifacts
-screenshots/
+/screenshots/
 recordings/
 coverage.xml
