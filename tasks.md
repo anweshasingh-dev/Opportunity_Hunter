@@ -315,12 +315,21 @@ Only after the hackathon:
 - live company/job enrichment adapters (job and internship categories are already supported);
 - broader source coverage and source-quality scoring;
 - user-authorized document parsing;
-- richer Gmail/Calendar workflow;
+- label-filtered n8n Gmail collection into an untrusted candidate buffer;
+- separately signed candidate retrieval/acknowledgement with replay protection;
+- Email Candidates review queue with deterministic relevance and dismissal;
+- official-source comparison before confirmed Discover import;
+- later direct Gmail `historyId` sync and app-owned Calendar updates after OAuth/privacy review;
 - multilingual experience;
 - collaboration and mentor review;
 - production monitoring, backups and data export;
 - mobile client;
 - outcome learning based on user-confirmed application results.
+
+Implementation order and acceptance gates are documented in
+`docs/email-candidate-collector.md`. Do not modify the current reminder workflow
+or begin application code until the collector contract and synthetic fixtures
+are approved.
 
 ## Live discovery delivery evidence - 1 December 2026
 

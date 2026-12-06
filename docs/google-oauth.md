@@ -18,6 +18,14 @@
 > application code reads them today. Add documented variables only when the
 > direct OAuth integration is implemented.
 
+The planned n8n email candidate collector is an intermediate option, not direct
+application OAuth. n8n would hold a separate Gmail read credential, collect only
+labelled/bounded messages into an untrusted buffer, and expose candidates through
+a signed retrieval webhook. It still processes restricted Gmail data and must
+follow the scope, verification, retention and privacy requirements below. See
+[email-candidate-collector.md](email-candidate-collector.md). The current outbound
+reminder credential and workflow must not be reused for mailbox collection.
+
 ## Why the first version is not OAuth
 
 The reviewed paste/`.eml` flow proves extraction, quote validation, duplicate

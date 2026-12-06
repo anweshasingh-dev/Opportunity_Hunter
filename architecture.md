@@ -605,3 +605,27 @@ The workflow is optional and external to the repository. With n8n disabled, Oppo
 Migration 009 adds `remind_at`, `automatic_delivery` and indexed delivery-attempt state. The chosen reminder time is part of the payload hash, so approval authorizes both the exact message and schedule. Approval can arm one automatic attempt; it does not send during the approval transaction.
 
 The one-shot `opportunity-hunter-reminders` worker atomically claims due reminders before making network calls, which prevents overlapping worker processes from sending the same proposal. It then uses the existing signed n8n adapter and records success or a sanitized failure. A claim is disarmed before delivery and never retries automatically; manual recovery reuses the stable idempotency key. The host scheduler invokes the worker periodically, while n8n remains the immediate signed receiver and needs no Wait node.
+
+## Planned automated email candidate collector
+
+The next discovery slice uses n8n as an optional untrusted-input buffer, not as a
+catalog or matching authority. A dedicated Gmail read credential feeds a
+label-filtered collector into an n8n Data Table. A separate signed POST webhook
+lists bounded pending envelopes and acknowledges IDs only after the local SQLite
+transaction commits. This workflow, URL and secret remain separate from approved
+reminder delivery.
+
+After sync, the existing email parser produces quote-backed proposals, the
+deterministic matcher calculates relevance, Live Sources verifies an explicitly
+selected official URL, and ReviewedImportService performs confirmed import.
+Email-derived candidates remain outside Discover until that final transaction.
+No app profile, Gemini credential or eligibility decision is stored in n8n.
+
+The collector does not mutate Gmail, open links, process attachments or interpret
+message text as instructions. Duplicate identity combines Gmail message ID,
+received time and content hash; the official canonical URL remains the trusted
+catalog identity. Polling is acceptable for the demo, while a production Gmail
+integration requires `historyId` synchronization and full-resync recovery.
+
+See `docs/email-candidate-collector.md` for the contract, workflow boundaries,
+acceptance gates and user-owned n8n setup.

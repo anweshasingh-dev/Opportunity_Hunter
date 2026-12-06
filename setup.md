@@ -122,6 +122,21 @@ The implemented worker sends one signed HTTPS POST for a due, armed and locally 
 
 For the verified demo, configure the downstream workflow in this order: raw-body Webhook, signature preparation, HMAC-SHA256, constant-time verification, true/false routing, accepted/rejected webhook responses, cross-execution duplicate removal, Google Calendar event creation and Gmail message sending. Use only demo Google accounts. Select the Calendar from the authenticated account's list, keep the Gmail recipient fixed to the demo address, and grant the narrowest available Gmail send permission. Do not put Google tokens or the shared HMAC secret in workflow fields, logs, screenshots or this repository.
 
+### n8n — planned email candidate collection
+
+This is not configured yet and must remain separate from the reminder workflow.
+Implementation will require a user-created Gmail `Opportunity Hunter` label, a
+new dedicated read-only Gmail credential, an n8n Data Table, a label-filtered
+collector workflow and a separately signed candidate retrieval/acknowledgement
+workflow. Use a different webhook secret from reminder delivery. The existing
+reminder nodes do not need to change.
+
+Start with synthetic messages and a demo Gmail account. The collector must not
+mark read, label, archive, delete, reply, send, open links or process attachments.
+Review the Gmail consent screen before connecting; reading bodies uses the
+restricted `gmail.readonly` scope. Detailed nodes, fields, limits, security rules
+and acceptance gates are in [docs/email-candidate-collector.md](docs/email-candidate-collector.md).
+
 ### Crustdata — future company/job enrichment
 
 Job and internship categories are already supported by the data model. A future discovery adapter may use company/job enrichment; it does not replace official listings or eligibility sources. The participant credits shown in the dashboard are valid until the hackathon submission deadline.

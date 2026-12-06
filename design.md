@@ -340,3 +340,22 @@ Find opportunities lets the user choose four live categories, inspect profile-in
 Successful candidates appear in a persistent review queue. Selecting a candidate reveals title, description, official link, retrieval time, fetched text and the existing requirement/category/deadline review controls. Pending items are not catalog recommendations. Import requires confirmation; dismiss hides the candidate without importing. Activity retains the run and source decisions. Partial failures leave successful candidates available.
 
 Empty selection disables Find. Missing Gemini configuration disables extraction while the existing queue remains reviewable. Missing Olostep configuration permits approved-source scan. A source outage or unsupported output produces an inspectable failure rather than fabricated content. Programme pages are visibly described as possible overviews, not confirmed vacancies.
+
+## Planned Email Candidates interaction
+
+Add **Email candidates** as a review surface, not a Discover catalog filter.
+The page starts with a user-triggered **Sync email candidates** action and clearly
+states that synced messages are untrusted leads. Show High relevance, Needs
+verification and Dismissed views. Each row names the sender, received time,
+proposed opportunity, relevance explanation and verification status.
+
+Selecting a candidate shows the original quoted evidence beside editable proposed
+fields. **Verify official source** is a separate explicit action and displays
+email and official claims side by side. Any deadline or requirement disagreement
+uses a visible Conflict status and requires correction or dismissal. **Import
+into Discover** stays disabled until review is confirmed and all blocking
+conflicts are resolved. Import does not save the opportunity automatically.
+
+When n8n is unavailable, the page preserves already-synced candidates and points
+to the existing paste/`.eml` import path. Loading or navigating the page performs
+no mailbox, model or page-fetch call by itself.

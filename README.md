@@ -202,6 +202,7 @@ Direct Gmail mailbox access, app-owned Google OAuth/token storage, changed-deadl
 - [setup.md](setup.md) — environment setup and service-account checklist
 - [docs/google-oauth.md](docs/google-oauth.md) — boundary between the demo n8n actions and future direct Gmail/Calendar integration
 - [docs/n8n-reminders.md](docs/n8n-reminders.md) — signed reminder contract, verified n8n workflow and receiver example
+- [docs/email-candidate-collector.md](docs/email-candidate-collector.md) — planned label-filtered Gmail collection, signed candidate sync, review queue and official-source verification
 
 ## Proposed stack
 
@@ -218,7 +219,7 @@ The app uses Streamlit, Pydantic and Python's sqlite3; Live sources additionally
 
 ## Next milestone
 
-After the hackathon, add Gmail incremental sync and app-owned Google Calendar create/update support behind the documented least-privilege scopes, keeping every import and event approval-gated. The planning constraints are in [docs/google-oauth.md](docs/google-oauth.md). Add changed-deadline recovery, stable provider event IDs, durable idempotency storage and a durable scheduler before treating the n8n demo as a production notification service.
+After the hackathon, implement the documented [email candidate collector](docs/email-candidate-collector.md) in small slices: a label-filtered n8n demo-account collector, a separately signed candidate-sync webhook, a local review queue, official-source comparison and confirmed import. The current reminder workflow stays separate and unchanged. Direct Gmail incremental sync and app-owned Google Calendar create/update remain later production integrations behind the least-privilege constraints in [docs/google-oauth.md](docs/google-oauth.md). Add changed-deadline recovery, stable provider event IDs, durable idempotency storage and a durable scheduler before treating the n8n demo as a production notification service.
 
 The fixture catalog refresh stays separate from real search. There is one discovery coordinator with explicit read-only tools; extraction, profile, eligibility and ranking remain ordinary services. LangChain, LangGraph and ADK are not required.
 

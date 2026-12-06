@@ -356,3 +356,30 @@ Avoid:
 Preserve the existing architecture and conventions unless a change is necessary for the feature.
 
 After completing a slice, report what changed, what was verified and any remaining limitations. Wait for approval before proceeding to the next substantial slice.
+
+## 17. Planned post-MVP feature: automated email candidates
+
+Opportunity newsletters may be collected through a narrow, read-only n8n Gmail
+workflow, but their content remains untrusted. A labelled message may create an
+Email Candidate; it may never create or update a trusted Discover record without
+local review, official-source verification and explicit import confirmation.
+
+The planned journey is: labelled email -> n8n candidate buffer -> explicit local
+sync -> deterministic relevance preview -> quote-backed review -> official-page
+comparison -> confirmed import -> existing save/application journey. Matching,
+eligibility, application workspaces and reminders reuse the current services.
+
+Product requirements:
+
+- read only a user-created Gmail label and bounded recent/sender filters;
+- ignore attachments and never mutate Gmail in the first version;
+- retain exact supporting quotes and immutable message provenance;
+- separate Email Candidates from trusted Discover listings;
+- show email-versus-official-source conflicts and block silent import;
+- keep n8n optional, with local paste/`.eml` import still available;
+- use a separate signed retrieval secret and workflow from reminder delivery;
+- test only synthetic messages and a demo Gmail account until privacy/OAuth work
+  is complete.
+
+The detailed product, n8n and security plan is in
+`docs/email-candidate-collector.md`.
