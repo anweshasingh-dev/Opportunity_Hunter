@@ -7,7 +7,7 @@ from unittest.mock import Mock
 
 from opportunity_hunter.application.extraction import ExtractionError, LiveExtractionService
 from opportunity_hunter.domain.models.extraction import (
-    EvidenceValue, ExtractedOpportunity, ModelExtraction,
+    EvidenceValue, EvidenceVerificationError, ExtractedOpportunity, ModelExtraction,
 )
 from opportunity_hunter.domain.models.opportunity import OpportunityType, SourceSnapshot
 from opportunity_hunter.infrastructure.config import ConfigurationError, LLMSettings
@@ -52,6 +52,22 @@ class ExtractionTests(unittest.TestCase):
         payload["title"] = {"value": "Guaranteed paid internship", "quote": item.title.quote}
         with self.assertRaises(ValueError):
             ExtractedOpportunity.model_validate(payload).verify_against(sample_source().text)
+
+    def test_verification_reason_is_field_specific_and_contains_no_model_text(self) -> None:
+        item = sample_extraction().opportunity
+        payload = item.model_dump()
+        payload["title"] = {
+            "value": "Private invented title",
+            "quote": "Private invented title",
+        }
+        with self.assertRaises(EvidenceVerificationError) as failure:
+            ExtractedOpportunity.model_validate(payload).verify_against(sample_source().text)
+        self.assertEqual(failure.exception.code, "title_quote_not_in_source")
+        self.assertEqual(
+            str(failure.exception),
+            "the extracted title quote was not found in the fetched page",
+        )
+        self.assertNotIn("Private invented title", str(failure.exception))
 
     def test_invented_deadline_fails_closed_without_returning_preview(self) -> None:
         extraction = sample_extraction()

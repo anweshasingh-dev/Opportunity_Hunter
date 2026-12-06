@@ -88,6 +88,35 @@ class LiveDiscoveryTests(unittest.TestCase):
                 self.assertEqual(result.trace.run.status.value, "failed")
                 self.assertFalse(result.candidates)
 
+    def test_verification_trace_names_safe_evidence_failure_code(self):
+        result = fake_coordinator(extractor=FakeExtractor(invalid=True)).run(
+            fixtures().profile, self.request(max_pages=1), known={}, as_of=NOW,
+        )
+        failure = next(step for step in result.trace.steps if step.error)
+        self.assertEqual(
+            failure.error,
+            "Evidence verification failed (requirement_quote_not_in_source): "
+            "an extracted requirement was not found in the fetched page.",
+        )
+
+    def test_category_must_match_the_query_not_just_any_selected_category(self):
+        extractor = FakeExtractor(category=Kind.JOB)
+        request = DiscoveryRequest(
+            categories=(Kind.LEARNING, Kind.JOB),
+            limits=DiscoveryLimits(max_pages=1),
+        )
+        result = fake_coordinator(extractor=extractor).run(
+            fixtures().profile, request, known={}, as_of=NOW,
+        )
+        self.assertFalse(result.candidates)
+        self.assertEqual(extractor.expected_categories, [Kind.LEARNING])
+        failure = next(step for step in result.trace.steps if step.error)
+        self.assertEqual(
+            failure.error,
+            "Category verification failed: searched for learning, but the page was "
+            "classified as job.",
+        )
+
     def test_time_limit_prevents_tools_and_profile_names_never_enter_queries(self):
         values = iter([0.0, 100.0, 100.0, 100.0])
         reader = FakeReader()
@@ -116,6 +145,18 @@ class LiveDiscoveryTests(unittest.TestCase):
             with self.subTest(url=url):
                 self.assertFalse(source_allowed(url))
         self.assertEqual(canonical_source_url(GOOGLE + "?utm_campaign=x#part"), GOOGLE)
+
+    def test_microsoft_lesson_urls_canonicalize_to_the_module_landing_page(self):
+        lesson = (
+            "https://learn.microsoft.com/en-us/training/modules/"
+            "empower-workforce-copilot-marketing/1-introduction"
+        )
+        module = (
+            "https://learn.microsoft.com/en-us/training/modules/"
+            "empower-workforce-copilot-marketing/"
+        )
+        self.assertEqual(canonical_source_url(lesson), module)
+        self.assertTrue(source_allowed(lesson, (Kind.LEARNING,)))
 
     def test_unverified_keywords_are_excluded_and_search_calls_are_capped(self):
         from opportunity_hunter.domain.models.profile import (

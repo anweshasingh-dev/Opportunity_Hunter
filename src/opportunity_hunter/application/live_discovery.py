@@ -15,7 +15,9 @@ from opportunity_hunter.domain.models.agent import AgentDatum, AgentPhase
 from opportunity_hunter.domain.models.discovery import (
     DiscoveryCandidate, DiscoveryRequest, SearchHit, SearchQuery,
 )
-from opportunity_hunter.domain.models.extraction import LivePreview, ModelExtraction
+from opportunity_hunter.domain.models.extraction import (
+    EvidenceVerificationError, LivePreview, ModelExtraction,
+)
 from opportunity_hunter.domain.models.opportunity import OpportunityType, SourceSnapshot
 from opportunity_hunter.domain.models.profile import UserProfile
 
@@ -29,8 +31,13 @@ class PageTool(Protocol):
 
 
 class BudgetedExtractor(Protocol):
-    def estimate_max_cost(self, source: SourceSnapshot) -> float: ...
-    def extract(self, source: SourceSnapshot, *, timeout_seconds: float | None = None) -> ModelExtraction: ...
+    def estimate_max_cost(
+        self, source: SourceSnapshot, *, expected_category: OpportunityType | None = None,
+    ) -> float: ...
+    def extract(
+        self, source: SourceSnapshot, *, expected_category: OpportunityType | None = None,
+        timeout_seconds: float | None = None,
+    ) -> ModelExtraction: ...
 
 
 @dataclass(frozen=True)
@@ -136,12 +143,17 @@ class LiveDiscoveryCoordinator:
                             AgentDatum(key="unchanged_source_skipped", value=url),
                         ))
                         continue
-                    bound = self.extractor.estimate_max_cost(source)
+                    bound = self.extractor.estimate_max_cost(
+                        source, expected_category=category,
+                    )
                     trace.reserve(bound)
                     try:
                         extraction = trace.call(
                             AgentPhase.ACT, "gemini.extract", (AgentDatum(key="url", value=url),),
-                            lambda: self.extractor.extract(source, timeout_seconds=trace.remaining),
+                            lambda: self.extractor.extract(
+                                source, expected_category=category,
+                                timeout_seconds=trace.remaining,
+                            ),
                             lambda item: (AgentDatum(key="model", value=item.model),),
                         )
                     except ExtractionError:
@@ -151,10 +163,17 @@ class LiveDiscoveryCoordinator:
                     trace.estimated_cost += cost if cost is not None and 0 <= cost <= bound else bound
                     try:
                         extraction.opportunity.verify_against(source.text)
-                        if extraction.opportunity.category not in request.categories:
-                            raise ValueError
-                    except ValueError:
-                        raise ExtractionError("Extracted evidence or category failed verification.") from None
+                    except EvidenceVerificationError as error:
+                        raise ExtractionError(
+                            f"Evidence verification failed ({error.code}): {error}."
+                        ) from None
+                    actual_category = extraction.opportunity.category
+                    if actual_category != category:
+                        raise ExtractionError(
+                            "Category verification failed: searched for "
+                            f"{category.value}, but the page was classified as "
+                            f"{actual_category.value}."
+                        )
                     trace.record(AgentPhase.VERIFY, outputs=(AgentDatum(key="accepted_source", value=url),))
                     candidate_id = sha256((url + source.content_hash).encode("utf-8")).hexdigest()[:32]
                     candidates.append(DiscoveryCandidate(

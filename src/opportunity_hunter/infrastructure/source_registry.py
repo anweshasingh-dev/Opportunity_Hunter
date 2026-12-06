@@ -33,6 +33,7 @@ SOURCES = (
                "https://icml.cc/Conferences/2027/CallForPapers", ("/Conferences/2027/",)),
 )
 APPROVED_SOURCES = {item.id: (item.label, item.seed_url) for item in SOURCES}
+MICROSOFT_MODULE_PREFIX = "/en-us/training/modules/"
 
 
 def canonical_source_url(url: str) -> str:
@@ -58,7 +59,13 @@ def canonical_source_url(url: str) -> str:
         ]
         if remaining:
             raise ValueError
-        return urlunsplit(("https", parts.hostname.lower(), path or "/", "", ""))
+        host = parts.hostname.lower()
+        if host == "learn.microsoft.com" and path.startswith(MICROSOFT_MODULE_PREFIX):
+            module_path = path[len(MICROSOFT_MODULE_PREFIX):].strip("/")
+            if module_path:
+                module_slug = module_path.split("/", 1)[0]
+                path = f"{MICROSOFT_MODULE_PREFIX}{module_slug}/"
+        return urlunsplit(("https", host, path or "/", "", ""))
     except ValueError:
         raise ValueError("source URL is outside the supported public-page format") from None
 

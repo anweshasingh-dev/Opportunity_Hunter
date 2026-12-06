@@ -8,10 +8,10 @@ from pydantic import ValidationError
 
 from opportunity_hunter.application.extraction import ExtractionError
 from opportunity_hunter.domain.models.extraction import ExtractedOpportunity, ModelExtraction
-from opportunity_hunter.domain.models.opportunity import SourceSnapshot
+from opportunity_hunter.domain.models.opportunity import OpportunityType, SourceSnapshot
 from opportunity_hunter.infrastructure.config import LLMSettings
 
-PROMPT_VERSION = "opportunity-extraction-v1"
+PROMPT_VERSION = "opportunity-extraction-v2"
 # Standard USD per million tokens; only explicitly priced models may run.
 MODEL_RATES = {"gemini-3.5-flash-lite": (0.30, 2.50)}
 SYSTEM_INSTRUCTION = (
@@ -21,7 +21,11 @@ SYSTEM_INSTRUCTION = (
     "For title, description and provider: value must be an exact substring of quote, and quote "
     "must be an exact substring of the page (whitespace may be normalized). "
     "Use a short source sentence as description, not a paraphrase. "
-    "Provider may be null if not explicitly named. Category is your classification only. "
+    "Provider may be null if not explicitly named. The input may include an expected_category. "
+    "Use it only when the page supports that category; otherwise classify the page accurately. "
+    "Treat graduate employment programmes that lead to a job offer or employment contract as "
+    "jobs, student work placements as internships, and courses or training modules as learning. "
+    "Use fellowship only when the page explicitly identifies the opportunity as a fellowship. "
     "Requirements and deadlines must be verbatim source quotes; use empty arrays if absent. "
     "Do not infer a deadline, year, timezone, open-to-all eligibility, or missing requirements."
 )
@@ -40,13 +44,25 @@ class GeminiOpportunityExtractor:
                 "gemini-3.5-flash-lite or explicitly configure and test another model first."
             )
 
-    def estimate_max_cost(self, source: SourceSnapshot) -> float:
+    @staticmethod
+    def _prompt(
+        source: SourceSnapshot, expected_category: OpportunityType | None,
+    ) -> str:
+        return json.dumps({
+            "source_url": source.url,
+            "expected_category": expected_category.value if expected_category else None,
+            "page_text": source.text,
+        }, ensure_ascii=False)
+
+    def estimate_max_cost(
+        self, source: SourceSnapshot, *, expected_category: OpportunityType | None = None,
+    ) -> float:
         if len(source.text.encode("utf-8")) > self.settings.max_input_bytes:
             raise ExtractionError(
                 "The page exceeds this preview's input limit. It was not truncated or sent to Gemini."
             )
         schema = ExtractedOpportunity.model_json_schema()
-        prompt = json.dumps({"source_url": source.url, "page_text": source.text}, ensure_ascii=False)
+        prompt = self._prompt(source, expected_category)
         input_rate, output_rate = MODEL_RATES[self.settings.model]
         # UTF-8 bytes conservatively bound text tokens; include schema, instructions and overhead.
         input_bound = len((prompt + SYSTEM_INSTRUCTION + json.dumps(schema)).encode("utf-8")) + 2048
@@ -56,15 +72,16 @@ class GeminiOpportunityExtractor:
         return cost_bound
 
     def extract(
-        self, source: SourceSnapshot, *, timeout_seconds: float | None = None,
+        self, source: SourceSnapshot, *, expected_category: OpportunityType | None = None,
+        timeout_seconds: float | None = None,
     ) -> ModelExtraction:
-        cost_bound = self.estimate_max_cost(source)
+        cost_bound = self.estimate_max_cost(source, expected_category=expected_category)
         if cost_bound > self.settings.max_cost_per_run:
             raise ExtractionError("The request exceeds LLM_MAX_COST_PER_RUN. No model call was made.")
         if timeout_seconds is not None and timeout_seconds <= 0:
             raise ExtractionError("The model call time budget is exhausted.")
         schema = ExtractedOpportunity.model_json_schema()
-        prompt = json.dumps({"source_url": source.url, "page_text": source.text}, ensure_ascii=False)
+        prompt = self._prompt(source, expected_category)
         input_rate, output_rate = MODEL_RATES[self.settings.model]
         timeout = min(self.settings.timeout_seconds, timeout_seconds) if timeout_seconds is not None else self.settings.timeout_seconds
         try:

@@ -30,22 +30,24 @@ class FakeReader:
 
 
 class FakeExtractor:
-    def __init__(self, *, bound=0.006, fail=False, invalid=False) -> None:
-        self.bound, self.fail, self.invalid = bound, fail, invalid
+    def __init__(self, *, bound=0.006, fail=False, invalid=False, category=None) -> None:
+        self.bound, self.fail, self.invalid, self.category = bound, fail, invalid, category
         self.calls = []
+        self.expected_categories = []
 
-    def estimate_max_cost(self, source):
+    def estimate_max_cost(self, source, *, expected_category=None):
         return self.bound
 
-    def extract(self, source, *, timeout_seconds=None):
+    def extract(self, source, *, expected_category=None, timeout_seconds=None):
         self.calls.append(source.url)
+        self.expected_categories.append(expected_category)
         if self.fail:
             raise ExtractionError("The model quota is exhausted.")
         return ModelExtraction(
             opportunity=ExtractedOpportunity(
                 title=EvidenceValue(value="Python course", quote="Python course"),
                 provider=EvidenceValue(value="Google", quote="Google"),
-                category=OpportunityType.LEARNING,
+                category=self.category or expected_category or OpportunityType.LEARNING,
                 description=EvidenceValue(value="Learn Python with exercises.", quote="Learn Python with exercises."),
                 requirements=["Invented evidence"] if self.invalid else ["Requires Python."], deadlines=[],
             ),

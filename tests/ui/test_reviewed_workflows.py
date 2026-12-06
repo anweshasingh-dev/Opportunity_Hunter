@@ -41,6 +41,8 @@ class ReviewedWorkflowUITests(unittest.TestCase):
         self.assertFalse(self.app.exception)
 
     def test_paste_email_review_import_and_visible_activity(self) -> None:
+        self.app.text_input(key="discover_query").set_value("does not match").run()
+        self.app.multiselect(key="discover_categories").set_value(["internship"]).run()
         self.app.switch_page("app_pages/email_import.py").run()
         self.assertFalse(self.app.exception)
         self.app.text_input(key="email_paste_subject").set_value(
@@ -71,12 +73,25 @@ class ReviewedWorkflowUITests(unittest.TestCase):
         self.assertTrue(any(
             "Reviewed email imported into Discover" in item.value for item in self.app.success
         ))
+        self.assertEqual(self.app.session_state["discover_view"], "imported")
+        self.assertEqual(self.app.session_state["discover_query"], "")
+        self.assertEqual(self.app.session_state["discover_categories"], [])
 
         self.app.switch_page("app_pages/discover.py").run()
         self.assertFalse(self.app.exception)
         self.assertTrue(any(
-            "Example Foundation scholarship" in item.value for item in self.app.subheader
+            "Example Foundation scholarship" in item.value for item in self.app.header
         ))
+
+        fresh_app = AppTest.from_file(
+            PROJECT_ROOT / "streamlit_app.py", default_timeout=20,
+        ).run()
+        fresh_app.segmented_control(key="discover_view").set_value("imported").run()
+        self.assertFalse(fresh_app.exception)
+        self.assertTrue(any(
+            "Example Foundation scholarship" in item.value for item in fresh_app.subheader
+        ))
+
         self.app.switch_page("app_pages/activity.py").run()
         self.assertTrue(any("Email opportunity imported" in item.value for item in self.app.markdown))
 

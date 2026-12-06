@@ -10,7 +10,7 @@ from opportunity_hunter.domain.models.eligibility import (
     CheckStatus,
     EligibilityStatus,
 )
-from opportunity_hunter.domain.models.opportunity import OpportunityType
+from opportunity_hunter.domain.models.opportunity import OpportunityType, SourceKind
 from opportunity_hunter.domain.models.profile import FactValue
 from opportunity_hunter.domain.services.ranking import REVIEW_SOURCE_DAYS
 
@@ -135,7 +135,11 @@ def filter_matches(
         match for match in matches
         if (not saved_only or match.saved)
         and (catalog_view != "saved" or match.saved)
-        and (catalog_view != "imported" or match.opportunity.source_review is not None)
+        and (
+            catalog_view != "imported"
+            or match.opportunity.source_review is not None
+            or match.opportunity.source.kind == SourceKind.EMAIL
+        )
         and (catalog_view != "synthetic" or match.opportunity.is_synthetic)
         and (not categories or match.opportunity.category.value in categories)
         and (eligibility == "all" or match.evaluation.status.value == eligibility)

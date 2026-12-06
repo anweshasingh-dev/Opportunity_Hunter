@@ -8,6 +8,14 @@ from opportunity_hunter.application.extraction import ExtractionError
 from opportunity_hunter.infrastructure.public_source import OfficialPageReader
 
 URL = "https://developers.google.com/machine-learning/crash-course"
+MICROSOFT_LESSON = (
+    "https://learn.microsoft.com/en-us/training/modules/"
+    "empower-workforce-copilot-marketing/1-introduction"
+)
+MICROSOFT_MODULE = (
+    "https://learn.microsoft.com/en-us/training/modules/"
+    "empower-workforce-copilot-marketing/"
+)
 
 
 class PublicSourceTests(unittest.TestCase):
@@ -35,6 +43,29 @@ class PublicSourceTests(unittest.TestCase):
             self.fail("Unapproved source must be blocked before HTTP.")
         with self.assertRaisesRegex(ExtractionError, "approved"):
             OfficialPageReader(transport=httpx.MockTransport(handler)).fetch("http://127.0.0.1")
+
+    def test_microsoft_lesson_fetches_the_module_landing_page(self) -> None:
+        requests = []
+
+        def handler(request):
+            requests.append(str(request.url))
+            if request.url.path == "/robots.txt":
+                return httpx.Response(404)
+            return httpx.Response(
+                200,
+                headers={"content-type": "text/html; charset=utf-8"},
+                text=(
+                    "<title>Marketing module</title><main><h1>Empower your workforce "
+                    "with Microsoft Copilot</h1><p>Complete a series of exercises to "
+                    "build marketing skills with Microsoft Copilot.</p></main>"
+                ),
+            )
+
+        source = OfficialPageReader(
+            transport=httpx.MockTransport(handler),
+        ).fetch_url(MICROSOFT_LESSON)
+        self.assertEqual(source.url, MICROSOFT_MODULE)
+        self.assertEqual(requests[-1], MICROSOFT_MODULE)
 
     def test_robots_disallow_prevents_page_fetch(self) -> None:
         requests = []

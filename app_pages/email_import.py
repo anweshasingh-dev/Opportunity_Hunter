@@ -13,7 +13,7 @@ from opportunity_hunter.domain.models.email_import import (
 )
 from opportunity_hunter.domain.models.opportunity import OpportunityType
 from opportunity_hunter.infrastructure.email_import import EmailParseError
-from opportunity_hunter.presentation.state import current_store, scenario_time
+from opportunity_hunter.presentation.state import current_store, focus_discover, scenario_time
 from opportunity_hunter.presentation.view_models.catalog import CATEGORY_LABELS, format_datetime
 
 store = current_store()
@@ -248,6 +248,7 @@ if submitted:
             else:
                 message = "This reviewed email was already imported; no duplicate was created."
             st.session_state["flash"] = message
+            focus_discover(view="imported", opportunity_id=result.opportunity_id)
             st.rerun()
 
 if st.button("Discard this email", key="email_discard"):

@@ -1,5 +1,6 @@
 """Sanitized SDK response contracts and request limits, with no network access."""
 
+import json
 import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -10,6 +11,7 @@ from pydantic import SecretStr
 from opportunity_hunter.application.extraction import ExtractionError
 from opportunity_hunter.infrastructure.config import LLMSettings
 from opportunity_hunter.infrastructure.gemini import GeminiOpportunityExtractor
+from opportunity_hunter.domain.models.opportunity import OpportunityType
 from tests.unit.test_extraction import sample_extraction, sample_source
 
 CLIENT = "opportunity_hunter.infrastructure.gemini.genai.Client"
@@ -35,9 +37,12 @@ class GeminiAdapterTests(unittest.TestCase):
         with patch(CLIENT) as factory:
             client = factory.return_value.__enter__.return_value
             client.models.generate_content.return_value = self.response()
-            result = GeminiOpportunityExtractor(self.settings()).extract(sample_source())
+            result = GeminiOpportunityExtractor(self.settings()).extract(
+                sample_source(), expected_category=OpportunityType.LEARNING,
+            )
             arguments = client.models.generate_content.call_args.kwargs
             config = arguments["config"]
+            prompt = json.loads(arguments["contents"])
             self.assertEqual(config.response_mime_type, "application/json")
             self.assertEqual(config.max_output_tokens, 2048)
             self.assertIsNone(config.tools)
@@ -45,6 +50,8 @@ class GeminiAdapterTests(unittest.TestCase):
             self.assertTrue(config.automatic_function_calling.disable)
             self.assertEqual(factory.call_args.kwargs["http_options"].retry_options.attempts, 1)
             self.assertNotIn("test-key-never-print", arguments["contents"])
+            self.assertEqual(prompt["expected_category"], "learning")
+            self.assertNotIn("profile", prompt)
             self.assertEqual(result.output_tokens, 60)
             self.assertAlmostEqual(result.estimated_cost_usd or 0, 0.00018)
 
