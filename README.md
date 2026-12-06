@@ -74,8 +74,8 @@ See [live-discovery verification](docs/evaluations/live-discovery.md) for the re
 
 The offline app still runs without keys. To test Gemini:
 
-1. Copy .env.example to .env only if .env does not already exist.
-2. Set LLM_API_KEY locally; use LLM_PROVIDER=gemini and LLM_MODEL=gemini-3.5-flash-lite.
+1. Keep your local `.env` in the project root, or create it if it does not exist. Git ignores this file; never commit it.
+2. Set `LLM_API_KEY` locally; use `LLM_PROVIDER=gemini` and `LLM_MODEL=gemini-3.5-flash-lite`.
 3. Start or refresh the app and set the sidebar scenario date to today for live listings.
 4. Open Live sources and click Fetch and extract.
 5. Inspect the source quotes and the Review and import section. Choose the reviewed category and, when supported, the relevant participation deadline.

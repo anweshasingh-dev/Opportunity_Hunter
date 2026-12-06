@@ -27,4 +27,4 @@ The remaining Open Doodles illustration has its original pink accent changed to 
 | Applications | Notebook-like checklist cards and evidence expanders | Existing state persistence |
 | Activity | Timeline cards | Existing audit events |
 
-The existing native Streamlit widgets cover the interactive controls. The official dotLottie web component renders only the supplied animation. The supplied pixel art reference has no verified redistribution licence; it remains a style reference until a licensed pixel asset is selected.
+The existing native Streamlit widgets cover the interactive controls. The official dotLottie web component renders only the supplied animations. The two pixel avatars are active user-supplied assets; their redistribution licence is not specified, so confirm permission before publishing this repository or a hosted derivative.

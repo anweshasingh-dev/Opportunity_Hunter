@@ -14,8 +14,9 @@
 > send the message to a fixed demo Gmail address. This does not give the app
 > mailbox access and is not the future direct integration described below.
 >
-> `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_REDIRECT_URI` in
-> `.env.example` are reserved placeholders. No code reads them today.
+> Google client credentials are intentionally not configured because no
+> application code reads them today. Add documented variables only when the
+> direct OAuth integration is implemented.
 
 ## Why the first version is not OAuth
 

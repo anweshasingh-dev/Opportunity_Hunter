@@ -123,7 +123,7 @@ Before starting any implementation or modification, an AI agent must read `produ
 - Choose and add a license before making the repository public.
 - Never commit .env, secret files, local databases, logs or real user data.
 - Use one dependency-management workflow and commit its lockfile.
-- Keep .env.example current with names only, never values.
+- Keep `.env` local and ignored. Document supported variable names in `setup.md`, never secret values.
 - Make small, descriptive commits that leave the demo runnable.
 - List all APIs, AI tools, libraries and data sources in the final README.
 

@@ -56,9 +56,9 @@ uv run ty check
 
 ## Model and live discovery configuration
 
-Live sources reads LLM_PROVIDER, LLM_MODEL, LLM_API_KEY and LLM_MAX_COST_PER_RUN from [.env.example](.env.example)'s local .env counterpart. Existing process environment values take precedence. Values are read without interpolation and without updating the process environment.
+Live sources reads `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY` and `LLM_MAX_COST_PER_RUN` from the local `.env` file. Existing process environment values take precedence. Values are read without interpolation and without updating the process environment.
 
-Keep your existing .env. If none exists, copy .env.example, then paste your Gemini key into LLM_API_KEY. Defaults are Gemini, gemini-3.5-flash-lite and a $0.03 preflight token-cost limit per attempt. No API call happens when the page loads or reruns. Click Fetch and extract to make one bounded request.
+Keep your existing `.env`. If none exists, create `.env` in the project root, then add `LLM_API_KEY` with your Gemini key. Optional settings are `LLM_PROVIDER`, `LLM_MODEL`, `LLM_MAX_COST_PER_RUN`, `OLOSTEP_API_KEY`, `DISCOVERY_MAX_COST_USD`, `N8N_WEBHOOK_URL` and `N8N_WEBHOOK_SECRET`. Defaults are Gemini, `gemini-3.5-flash-lite` and a $0.03 preflight token-cost limit per attempt. No API call happens when the page loads or reruns. Click Fetch and extract to make one bounded request.
 
 The manual preview supports the seed pages in infrastructure/source_registry.py. Source quotes, retrieval time and estimated token usage/cost are shown. After extraction, Review and import shows supported deterministic rules and deadlines. Select the reviewed category and the relevant deadline, confirm you checked the source, then click Import into Discover. Import persists the listing, raw source, review/model provenance, eligibility check and Activity entry in one transaction. Use Save opportunity in Discover to bookmark it.
 
