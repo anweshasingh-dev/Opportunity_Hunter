@@ -179,6 +179,27 @@ class ReviewedWorkflowUITests(unittest.TestCase):
         self.assertEqual(self.app.number_input(key="pref_min_widget").value, 15)
         self.assertEqual(self.app.number_input(key="pref_max_widget").value, 20)
 
+    def test_document_receipt_buttons_open_their_destination_pages(self) -> None:
+        destinations = (
+            ("doc_goto_profile", "profile_name"),
+            ("doc_goto_preferences", "preference_notes"),
+            ("doc_goto_discover", "discover_query"),
+        )
+
+        for button_key, destination_widget_key in destinations:
+            with self.subTest(button=button_key):
+                self.app.session_state["document_saved_receipt"] = True
+                self.app.switch_page("app_pages/documents.py").run()
+                self.assertFalse(self.app.exception)
+
+                self.app.button(key=button_key).click().run()
+
+                self.assertFalse(self.app.exception)
+                self.app.get_by_key(destination_widget_key)
+                self.assertIsNone(
+                    self.app.session_state.get("document_saved_receipt"),
+                )
+
     def test_special_notes_become_confirmed_preferences_separate_from_eligibility(self) -> None:
         self.app.switch_page("app_pages/preferences.py").run()
         self.assertFalse(self.app.exception)

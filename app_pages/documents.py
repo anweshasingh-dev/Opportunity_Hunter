@@ -53,14 +53,17 @@ with st.expander("How document import works"):
         "fact is checked against a verbatim quote from your document. Otherwise, a local parser runs."
     )
 
-receipt = st.session_state.pop("document_saved_receipt", None)
+receipt = st.session_state.get("document_saved_receipt")
 if receipt:
     with st.container(horizontal=True):
         if st.button("Edit in Profile", key="doc_goto_profile"):
+            st.session_state.pop("document_saved_receipt", None)
             st.switch_page("app_pages/profile.py")
         if st.button("Edit in Preferences", key="doc_goto_preferences"):
+            st.session_state.pop("document_saved_receipt", None)
             st.switch_page("app_pages/preferences.py")
         if st.button("See matches in Discover", key="doc_goto_discover", type="primary"):
+            st.session_state.pop("document_saved_receipt", None)
             st.switch_page("app_pages/discover.py")
 
 uploaded_files = st.file_uploader(
