@@ -103,7 +103,11 @@ class AppTests(unittest.TestCase):
         self.app.button(key="saved_start_internship-eligible").click().run()
         self.assertFalse(self.app.exception)
         self.assertTrue(any("Plan your application" in item.value for item in self.app.title))
-        self.assertTrue(any(item.label == "Missing" for item in self.app.metric))
+        self.assertNotIn("application_selector", [item.key for item in self.app.selectbox])
+        self.assertEqual(
+            self.app.button(key="application_save_checklist").label,
+            "Save progress",
+        )
         # Make Applications the AppTest page before testing its rerun-based form workflow.
         self.app.switch_page("app_pages/applications.py").run()
         control = next(
@@ -116,14 +120,18 @@ class AppTests(unittest.TestCase):
         # AppTest returns to the prior scripted page after an explicit switch-page rerun.
         self.app.switch_page("app_pages/applications.py").run()
         self.assertTrue(any(
-            item.label == "Completed" and item.value == "1" for item in self.app.metric
+            item.key and item.key.startswith("checklist_state_")
+            and item.value == ChecklistItemState.COMPLETED
+            for item in self.app.segmented_control
         ))
 
         fresh = AppTest.from_file(PROJECT_ROOT / "streamlit_app.py", default_timeout=15).run()
         fresh.switch_page("app_pages/applications.py").run()
         self.assertFalse(fresh.exception)
         self.assertTrue(any(
-            item.label == "Completed" and item.value == "1" for item in fresh.metric
+            item.key and item.key.startswith("checklist_state_")
+            and item.value == ChecklistItemState.COMPLETED
+            for item in fresh.segmented_control
         ))
 
     def test_create_and_approve_verified_application_draft(self) -> None:

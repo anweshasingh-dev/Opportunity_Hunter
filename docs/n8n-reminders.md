@@ -44,6 +44,12 @@ and armed reminder once, then exits:
 uv run opportunity-hunter-reminders --db data/web_demo.db --json
 ~~~
 
+> **Required for automation:** Streamlit does not run this command in the
+> background. Automatic email and downstream calendar creation work only when a
+> host scheduler is configured and enabled. If the scheduled task is disabled,
+> approved reminders remain stored and no webhook request or n8n execution is
+> made.
+
 Run it every five minutes with the host scheduler. On Windows Task Scheduler,
 create a task with these settings:
 
@@ -51,6 +57,10 @@ create a task with these settings:
 - **Arguments:** `--db <project>\data\web_demo.db --json`
 - **Start in:** the project directory, so `.env` is found
 - **Trigger:** repeat every 5 minutes indefinitely
+
+After creating the task, confirm that its status is **Enabled**. It is safe to
+disable it when automatic delivery is not wanted; local proposals and approvals
+do not consume n8n executions while the worker is not running.
 
 If `OPPORTUNITY_HUNTER_DB` points the Streamlit app at another database, use the
 same path for the worker. Only one overlapping task is needed. Claiming is

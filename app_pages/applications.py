@@ -8,7 +8,7 @@ import streamlit as st
 from opportunity_hunter.application.calendar_files import CalendarFileError
 from opportunity_hunter.application.drafting import DraftingError, display_fact_value
 from opportunity_hunter.application.reminders import ReminderError
-from opportunity_hunter.domain.models.application import ChecklistItemState
+from opportunity_hunter.domain.models.application import ChecklistItem, ChecklistItemState
 from opportunity_hunter.domain.models.draft import DraftStatus
 from opportunity_hunter.domain.models.reminder import ReminderStatus
 from opportunity_hunter.domain.models.profile import ProfileField, VerificationState
@@ -18,9 +18,9 @@ from opportunity_hunter.presentation.view_models.catalog import format_datetime
 
 
 STATE_LABELS = {
-    ChecklistItemState.MISSING: "Missing",
+    ChecklistItemState.MISSING: "Needs work",
     ChecklistItemState.READY: "Ready",
-    ChecklistItemState.COMPLETED: "Completed",
+    ChecklistItemState.COMPLETED: "Done",
 }
 
 
@@ -52,20 +52,32 @@ if not applications:
     st.stop()
 
 application_ids = tuple(item.id for item in applications)
+applications_by_id = {item.id: item for item in applications}
 requested = st.session_state.get("selected_application")
-if requested in application_ids and st.session_state.get("application_selector") != requested:
-    st.session_state["application_selector"] = requested
+if len(application_ids) == 1:
+    selected_id = application_ids[0]
+else:
+    if requested in application_ids and st.session_state.get("application_selector") != requested:
+        st.session_state["application_selector"] = requested
+    elif st.session_state.get("application_selector") not in application_ids:
+        st.session_state["application_selector"] = application_ids[0]
 
-selected_id = st.selectbox(
-    "Application",
-    application_ids,
-    format_func=lambda workspace_id: opportunities[next(
-        item.opportunity_id for item in applications if item.id == workspace_id
-    )].title,
-    key="application_selector",
-)
+    selected_id = st.selectbox(
+        "Switch application",
+        application_ids,
+        format_func=lambda workspace_id: (
+            opportunities[applications_by_id[workspace_id].opportunity_id].title
+            + " · "
+            + str(applications_by_id[workspace_id].count(ChecklistItemState.COMPLETED))
+            + "/"
+            + str(len(applications_by_id[workspace_id].checklist))
+            + " done"
+        ),
+        key="application_selector",
+        help="Choose the application workspace you want to update.",
+    )
 st.session_state["selected_application"] = selected_id
-workspace = next(item for item in applications if item.id == selected_id)
+workspace = applications_by_id[selected_id]
 opportunity = opportunities[workspace.opportunity_id]
 profile = catalog.profile
 as_of = scenario_time()
@@ -80,25 +92,34 @@ def fact_is_ready(field: ProfileField) -> bool:
         and fact.verified_at <= as_of
     )
 
-st.header(opportunity.title, anchor=False)
-st.caption(
-    f"{opportunity.provider} · "
-    f"Started {format_datetime(workspace.created_at)}"
-)
-if opportunity.is_synthetic:
-    st.caption("This is an example opportunity, not a real listing.")
-else:
-    st.link_button(
-        "Open official source", opportunity.source.url,
+total_items = len(workspace.checklist)
+completed_count = workspace.count(ChecklistItemState.COMPLETED)
+deadline = opportunity.primary_deadline
+with st.container(border=True, key="retro_card_application_summary"):
+    st.header(opportunity.title, anchor=False)
+    st.caption(
+        f"{opportunity.provider} · Started {format_datetime(workspace.created_at)}"
     )
-
-missing, ready, completed = st.columns(3)
-with missing.container(key="application_metric_missing"):
-    st.metric("Missing", workspace.count(ChecklistItemState.MISSING))
-with ready.container(key="application_metric_ready"):
-    st.metric("Ready", workspace.count(ChecklistItemState.READY))
-with completed.container(key="application_metric_completed"):
-    st.metric("Completed", workspace.count(ChecklistItemState.COMPLETED))
+    with st.container(horizontal=True):
+        st.badge(
+            f"{workspace.count(ChecklistItemState.MISSING)} needs work",
+            color="orange",
+        )
+        st.badge(
+            f"{workspace.count(ChecklistItemState.READY)} ready",
+            color="blue",
+        )
+        st.badge(f"{completed_count} done", color="green")
+    st.progress(
+        completed_count / total_items,
+        text=f"{completed_count} of {total_items} checklist items completed",
+    )
+    if deadline is not None:
+        st.caption(f"Application deadline: {format_datetime(deadline.at)}")
+    if opportunity.is_synthetic:
+        st.caption("This is an example opportunity, not a real listing.")
+    else:
+        st.link_button("Open official source", opportunity.source.url)
 
 missing_profile_fields = tuple(
     field for field in workspace.missing_profile_fields if not fact_is_ready(field)
@@ -112,47 +133,89 @@ if missing_profile_fields:
     if st.button("Update profile", key="application_update_profile"):
         st.switch_page("app_pages/profile.py")
 
+def render_checklist_item(
+    item: ChecklistItem,
+    *,
+    show_evidence_inline: bool = False,
+) -> ChecklistItemState:
+    locked = (
+        item.missing_profile_field is not None
+        and not fact_is_ready(item.missing_profile_field)
+    )
+    with st.container(border=True, key=f"checklist_item_{item.id}"):
+        with st.container(horizontal=True, vertical_alignment="center"):
+            st.badge(STATE_LABELS[item.state], color=state_color(item.state))
+            st.markdown(f"**{item.label}**")
+        st.markdown(item.description)
+        if item.due_at is not None:
+            st.caption(f"Due: {format_datetime(item.due_at)}")
+        if item.source_excerpt:
+            if show_evidence_inline:
+                st.caption("What the listing says")
+                st.text(item.source_excerpt)
+            else:
+                with st.expander("What the listing says", icon=":material/description:"):
+                    st.text(item.source_excerpt)
+        value = st.segmented_control(
+            f"Progress for {item.label}",
+            tuple(ChecklistItemState),
+            default=item.state,
+            format_func=lambda state: STATE_LABELS[state],
+            key=f"checklist_state_{item.id}",
+            disabled=locked,
+            label_visibility="collapsed",
+            required=True,
+            width="stretch",
+        )
+        if locked:
+            st.warning(
+                "Update and verify "
+                + item.missing_profile_field.value.replace("_", " ")
+                + " in Profile before this task can advance.",
+                icon=":material/lock:",
+            )
+        elif item.missing_profile_field is not None:
+            st.caption("Your profile has this detail. Choose its progress above.")
+    return value or item.state
+
+
 st.subheader("Application checklist", anchor=False)
-st.caption("Mark what you have done. This does not send an application.")
+open_items = tuple(
+    item for item in workspace.checklist if item.state != ChecklistItemState.COMPLETED
+)
+completed_items = tuple(
+    item for item in workspace.checklist if item.state == ChecklistItemState.COMPLETED
+)
+if open_items:
+    st.caption(
+        f"{len(open_items)} task{'s' if len(open_items) != 1 else ''} left. "
+        "Update the progress below; nothing is submitted to the provider."
+    )
+else:
+    st.success(
+        "Checklist complete. Review your deadline and draft before applying on the provider's site.",
+        icon=":material/task_alt:",
+    )
 selected_states: dict[str, ChecklistItemState] = {}
 with st.form(f"application_checklist_{workspace.id}", border=False):
-    for item in workspace.checklist:
-        with st.container(border=True, key=f"checklist_item_{item.id}"):
-            with st.container(horizontal=True):
-                st.badge(
-                    STATE_LABELS[item.state], color=state_color(item.state),
+    for item in open_items:
+        selected_states[item.id] = render_checklist_item(item)
+    if completed_items:
+        with st.expander(
+            f"Completed tasks ({len(completed_items)})",
+            icon=":material/check_circle:",
+        ):
+            for item in completed_items:
+                selected_states[item.id] = render_checklist_item(
+                    item,
+                    show_evidence_inline=True,
                 )
-                st.markdown(f"**{item.label}**")
-            st.markdown(item.description)
-            if item.due_at is not None:
-                st.caption(f"Due: {format_datetime(item.due_at)}")
-            if item.source_excerpt:
-                with st.expander("What the listing says"):
-                    st.text(item.source_excerpt)
-            locked = (
-                item.missing_profile_field is not None
-                and not fact_is_ready(item.missing_profile_field)
-            )
-            value = st.segmented_control(
-                "Progress",
-                tuple(ChecklistItemState),
-                default=item.state,
-                format_func=lambda state: STATE_LABELS[state],
-                key=f"checklist_state_{item.id}",
-                disabled=locked,
-            )
-            selected_states[item.id] = value or item.state
-            if locked:
-                st.caption(
-                    "Update and verify "
-                    + item.missing_profile_field.value.replace("_", " ")
-                    + " in Profile before this item can advance."
-                )
-            elif item.missing_profile_field is not None:
-                st.caption("Your profile has this detail. Choose your progress above.")
     submitted = st.form_submit_button(
-        "Save checklist", type="primary",
+        "Save progress",
+        type="primary",
+        icon=":material/save:",
         key="application_save_checklist",
+        width="stretch",
     )
 
 if submitted:
@@ -161,7 +224,7 @@ if submitted:
     except (LookupError, ValueError) as error:
         st.error(str(error))
     else:
-        st.session_state["flash"] = "Application checklist saved."
+        st.session_state["flash"] = "Checklist progress saved."
         st.rerun()
 
 st.subheader("Deadline calendar and reminders", anchor=False)
@@ -169,7 +232,6 @@ st.caption(
     "A calendar file is a download only. Reminder approvals use the current time, not the "
     "scenario date. Choose when the email should go, then approve the exact message."
 )
-deadline = opportunity.primary_deadline
 if deadline is None:
     st.info(
         "This listing has no reviewed fixed deadline. Rolling or unknown availability cannot "
@@ -197,6 +259,10 @@ else:
         st.caption(n8n_message)
     else:
         st.info(n8n_message)
+    st.caption(
+        "Automatic delivery also requires the reminder worker to be scheduled and enabled "
+        "outside Streamlit. The app itself does not run a background worker."
+    )
     proposals = store.reminder_proposals(workspace.id, now=now)
     lead_days = st.selectbox(
         "Send the reminder",
