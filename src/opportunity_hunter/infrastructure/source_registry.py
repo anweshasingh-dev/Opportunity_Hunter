@@ -22,13 +22,21 @@ class SourceSpec:
 SOURCES = (
     SourceSpec("google-ml-crash-course", "Google Machine Learning Crash Course", Kind.LEARNING,
                "https://developers.google.com/machine-learning/crash-course", ("/machine-learning/",)),
+    SourceSpec("google-intro-ml", "Google Introduction to Machine Learning", Kind.LEARNING,
+               "https://developers.google.com/machine-learning/intro-to-ml", ("/machine-learning/",)),
     SourceSpec("microsoft-tensorflow", "Microsoft Learn TensorFlow fundamentals", Kind.LEARNING,
                "https://learn.microsoft.com/en-us/training/paths/tensorflow-fundamentals/",
                ("/en-us/training/paths/", "/en-us/training/modules/")),
     SourceSpec("cern-summer", "CERN Summer Studentship", Kind.INTERNSHIP,
                "https://careers.cern/programmes/summer-studentship/", ("/programmes/",)),
+    SourceSpec("cern-short-term", "CERN Short-Term Internship", Kind.INTERNSHIP,
+               "https://careers.cern/programmes/short-term-internship/", ("/programmes/",)),
+    SourceSpec("cern-technical", "CERN Technical Studentship", Kind.INTERNSHIP,
+               "https://careers.cern/programmes/technical-studentship/", ("/programmes/",)),
     SourceSpec("cern-graduates", "CERN Entry-Level University Graduates", Kind.JOB,
                "https://careers.cern/programmes/entry-level-university-graduates/", ("/programmes/",)),
+    SourceSpec("cern-professionals", "CERN Experienced Professionals", Kind.JOB,
+               "https://careers.cern/programmes/experienced-professionals-staff/", ("/programmes/",)),
     SourceSpec("icml-2027", "ICML 2027 Call for Papers", Kind.RESEARCH_CONFERENCE,
                "https://icml.cc/Conferences/2027/CallForPapers", ("/Conferences/2027/",)),
 )
@@ -65,6 +73,11 @@ def canonical_source_url(url: str) -> str:
             if module_path:
                 module_slug = module_path.split("/", 1)[0]
                 path = f"{MICROSOFT_MODULE_PREFIX}{module_slug}/"
+        elif host == "learn.microsoft.com" and path.startswith("/en-us/training/paths/"):
+            path = path.rstrip("/") + "/"
+        else:
+            # Directory slashes are presentation details, not opportunity identity.
+            path = path.rstrip("/") or "/"
         return urlunsplit(("https", host, path or "/", "", ""))
     except ValueError:
         raise ValueError("source URL is outside the supported public-page format") from None

@@ -18,7 +18,7 @@ DISCOVERY_CATEGORIES = (
 class DiscoveryLimits(DomainModel):
     max_pages: int = Field(default=3, ge=1, le=4)
     max_search_calls: int = Field(default=4, ge=0, le=4)
-    max_results_per_query: int = Field(default=4, ge=1, le=6)
+    max_results_per_query: int = Field(default=6, ge=1, le=6)
     max_seconds: float = Field(default=90.0, ge=10, le=120)
     max_cost_usd: float = Field(default=0.03, gt=0, le=0.12)
 
@@ -26,6 +26,7 @@ class DiscoveryLimits(DomainModel):
 class DiscoveryRequest(DomainModel):
     categories: Annotated[tuple[OpportunityType, ...], Field(min_length=1, max_length=4)]
     mode: str = Field(default="approved_sources", pattern="^(approved_sources|web_search)$")
+    refresh_known: bool = False
     limits: DiscoveryLimits = DiscoveryLimits()
 
     @model_validator(mode="after")

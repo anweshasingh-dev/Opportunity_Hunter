@@ -6,7 +6,7 @@ from opportunity_hunter.application.extraction import ExtractionError
 from opportunity_hunter.application.live_discovery import LiveDiscoveryCoordinator
 from opportunity_hunter.domain.models.extraction import EvidenceValue, ExtractedOpportunity, ModelExtraction
 from opportunity_hunter.domain.models.opportunity import OpportunityType, SourceSnapshot
-from opportunity_hunter.infrastructure.source_registry import SOURCES, canonical_source_url, source_allowed
+from opportunity_hunter.infrastructure.source_registry import canonical_source_url, source_allowed
 
 NOW = datetime(2026, 12, 1, 12, tzinfo=timezone.utc)
 GOOGLE = "https://developers.google.com/machine-learning/crash-course"
@@ -62,9 +62,6 @@ def fake_coordinator(*, reader=None, extractor=None, search=None, clock=None):
         arguments["clock"] = clock
     return LiveDiscoveryCoordinator(
         reader or FakeReader(), extractor or FakeExtractor(), search=search,
-        source_urls={
-            category: tuple(item.seed_url for item in SOURCES if item.category == category)
-            for category in {item.category for item in SOURCES}
-        },
+        source_urls={OpportunityType.LEARNING: (GOOGLE, MICROSOFT)},
         allowed=source_allowed, canonicalize=canonical_source_url, now=lambda: NOW, **arguments,
     )

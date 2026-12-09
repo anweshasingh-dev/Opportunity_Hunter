@@ -50,6 +50,11 @@ class FindOpportunitiesTests(unittest.TestCase):
         fresh.switch_page("app_pages/find_opportunities.py").run()
         self.assertFalse(fresh.exception)
         self.assertTrue(any(item.value=="Candidates awaiting review" for item in fresh.subheader))
+        review_buttons = [
+            button for button in fresh.button
+            if button.key is not None and button.key.startswith("review_")
+        ]
+        self.assertEqual(len(review_buttons), 2)
         self.factory.assert_called_once()
 
     def test_candidate_review_import_and_repeat_run_do_not_create_duplicates(self):

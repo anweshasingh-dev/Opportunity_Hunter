@@ -39,8 +39,16 @@ def render_live_discovery(store: WebStore) -> None:
         key="live_find_mode", persist_state="session",
         help="Web search uses Olostep across approved domains; scanning checks the curated list directly.",
     )
-    pages = st.selectbox("Maximum pages", [1, 2, 3, 4], index=2,
+    pages = st.selectbox("Maximum fresh pages", [1, 2, 3, 4], index=2,
                          key="live_find_pages", persist_state="session")
+    refresh_known = st.checkbox(
+        "Refresh previously seen pages",
+        key="live_find_refresh_known", persist_state="session",
+        help=(
+            "Off: known URLs are skipped before they consume the page budget. "
+            "On: fresh URLs are checked first, then known pages are revisited for updates."
+        ),
+    )
     if mode == "web_search" and not search.key_configured:
         st.warning("Add OLOSTEP_API_KEY to .env for web search, or choose Scan saved official pages.")
     source_urls = {
@@ -53,7 +61,8 @@ def render_live_discovery(store: WebStore) -> None:
     )
     with st.expander("Queries, approved sites, and cost limits"):
         st.markdown(
-            f"- Checks up to **{pages} page(s)**; Gemini use capped at **${search.max_cost_usd:.2f}** per search "
+            f"- Checks up to **{pages} {'page(s)' if refresh_known else 'fresh page(s)'}**; "
+            f"Gemini use capped at **${search.max_cost_usd:.2f}** per search "
             "(search service charges separate).\n"
             "- Your name, income, contact details, and documents are never sent.\n"
             "- Query planning uses your verified skills/interests and selected categories."
@@ -72,11 +81,14 @@ def render_live_discovery(store: WebStore) -> None:
         key="live_find_run",
         type="primary",
         disabled=disabled,
-        help=f"Checks up to {pages} pages (Gemini cap ${search.max_cost_usd:.2f}). Profile PII is not sent.",
+        help=(
+            f"Checks up to {pages} {'pages' if refresh_known else 'fresh pages'} "
+            f"(Gemini cap ${search.max_cost_usd:.2f}). Profile PII is not sent."
+        ),
     ):
         try:
             request = DiscoveryRequest(
-                categories=selected, mode=mode,
+                categories=selected, mode=mode, refresh_known=refresh_known,
                 limits=DiscoveryLimits(max_pages=pages, max_cost_usd=search.max_cost_usd),
             )
             with st.spinner("Searching, checking sources and staging candidates for review..."):
@@ -100,23 +112,35 @@ def render_live_discovery(store: WebStore) -> None:
         st.info("No pending candidates. Run discovery, choose another category, or review previous runs in Activity.")
         return
     by_id = {candidate.id: candidate for candidate in candidates}
-    candidate_id = st.selectbox(
-        "Candidate to inspect", list(by_id),
-        format_func=lambda value: (
-            by_id[value].preview.extraction.opportunity.title.value
-            + " | " + by_id[value].preview.source.url
-        ),
-        key="live_find_candidate",
-    )
+    candidate_id = st.session_state.get("live_find_candidate")
+    if candidate_id not in by_id:
+        candidate_id = candidates[0].id
+        st.session_state["live_find_candidate"] = candidate_id
+    st.caption(f"{len(candidates)} candidate(s) are ready. Choose any card to review its evidence and import details.")
+    for item in candidates:
+        extracted = item.preview.extraction.opportunity
+        with st.container(border=True):
+            st.subheader(extracted.title.value, anchor=False)
+            st.caption(f"{CATEGORY_LABELS[item.query_category]} · {item.preview.source.url}")
+            st.text(extracted.description.value)
+            with st.container(horizontal=True):
+                if st.button(
+                    "Review candidate", key=f"review_{item.id}",
+                    type="primary" if item.id == candidate_id else "secondary",
+                ):
+                    st.session_state["live_find_candidate"] = item.id
+                    st.rerun()
+                st.link_button("Open source", item.preview.source.url)
+                if st.button("Dismiss", key=f"dismiss_{item.id}"):
+                    store.dismiss_discovery_candidate(item.id)
+                    st.rerun()
+    st.divider()
+    st.subheader("Review selected candidate", anchor=False)
     candidate = by_id[candidate_id]
     preview = candidate.preview
     st.text(preview.extraction.opportunity.title.value)
     st.text(preview.extraction.opportunity.description.value)
     st.caption(f"Fetched: {preview.source.retrieved_at.isoformat()}")
-    st.link_button("Open candidate source", preview.source.url)
-    if st.button("Dismiss candidate", key=f"dismiss_{candidate.id}"):
-        store.dismiss_discovery_candidate(candidate.id)
-        st.rerun()
     with st.expander("Read fetched source text"):
         st.text(preview.source.text)
     render_import_review(preview, store)

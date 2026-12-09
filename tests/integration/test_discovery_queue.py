@@ -51,7 +51,8 @@ class DiscoveryQueueTests(unittest.TestCase):
         self.assertFalse(self.store.discovery_candidates())
         coordinator = fake_coordinator()
         coordinator.reader.suffix = "\nA new source revision."
-        self.store.run_live_discovery(self.request,coordinator)
+        refresh = DiscoveryRequest(categories=(Kind.LEARNING,), refresh_known=True)
+        self.store.run_live_discovery(refresh,coordinator)
         self.assertEqual(len(self.store.discovery_candidates()),2)
 
     def test_run_storage_failure_rolls_back_trace_and_candidates(self):

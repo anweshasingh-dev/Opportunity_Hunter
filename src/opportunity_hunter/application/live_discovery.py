@@ -99,6 +99,7 @@ class LiveDiscoveryCoordinator:
                 trace.record(AgentPhase.PLAN, tool="approved_sources.select",
                              outputs=(AgentDatum(key="category", value=query.category.value),
                                       AgentDatum(key="seed_pages", value=len(urls))))
+            urls = [self.canonicalize(url) for url in urls]
             groups.append((query.category, list(dict.fromkeys(urls))))
         targets = []
         seen: set[str] = set()
@@ -126,8 +127,23 @@ class LiveDiscoveryCoordinator:
         ))
         try:
             targets = self._targets(queries, trace)
-            # Prefer unvisited URLs, while preserving round-robin category order.
-            targets.sort(key=lambda target: target[1] in known)
+            canonical_known: dict[str, set[str]] = {}
+            for known_url, hashes in known.items():
+                try:
+                    canonical = self.canonicalize(known_url)
+                except ValueError:
+                    continue
+                canonical_known.setdefault(canonical, set()).update(hashes)
+            fresh_targets = [target for target in targets if target[1] not in canonical_known]
+            known_targets = [target for target in targets if target[1] in canonical_known]
+            if request.refresh_known:
+                targets = [*fresh_targets, *known_targets]
+            else:
+                targets = fresh_targets
+                if known_targets:
+                    trace.record(AgentPhase.PLAN, outputs=(
+                        AgentDatum(key="known_urls_skipped", value=len(known_targets)),
+                    ))
             for category, url in targets[:request.limits.max_pages]:
                 trace.guard()
                 try:
@@ -138,7 +154,7 @@ class LiveDiscoveryCoordinator:
                     )
                     if source.url != url:
                         raise ExtractionError("The fetched source did not match the approved target.")
-                    if source.content_hash in known.get(url, set()):
+                    if source.content_hash in canonical_known.get(url, set()):
                         trace.record(AgentPhase.VERIFY, outputs=(
                             AgentDatum(key="unchanged_source_skipped", value=url),
                         ))

@@ -58,15 +58,30 @@ class LiveDiscoveryTests(unittest.TestCase):
         self.assertEqual(len(result.candidates), 1)
         self.assertEqual(result.candidates[0].preview.source.url, MICROSOFT)
 
-    def test_known_hashes_skip_model_calls_and_respect_page_limit(self):
+    def test_known_urls_do_not_consume_fresh_page_limit(self):
         reader, extractor = FakeReader(), FakeExtractor()
         hash_value = reader.fetch_url(GOOGLE).content_hash
         reader.calls.clear()
         result = fake_coordinator(reader=reader, extractor=extractor).run(
-            fixtures().profile, self.request(max_pages=1), known={GOOGLE: {hash_value},
-            MICROSOFT: {hash_value}}, as_of=NOW,
+            fixtures().profile, self.request(max_pages=1), known={GOOGLE: {hash_value}}, as_of=NOW,
         )
-        self.assertEqual(len(reader.calls), 1)
+        self.assertEqual(reader.calls, [MICROSOFT])
+        self.assertEqual(extractor.calls, [MICROSOFT])
+        self.assertEqual(len(result.candidates), 1)
+
+    def test_refresh_known_fetches_but_does_not_extract_unchanged_page(self):
+        reader, extractor = FakeReader(), FakeExtractor()
+        hash_value = reader.fetch_url(GOOGLE).content_hash
+        reader.calls.clear()
+        request = DiscoveryRequest(
+            categories=(Kind.LEARNING,), refresh_known=True,
+            limits=DiscoveryLimits(max_pages=1),
+        )
+        result = fake_coordinator(reader=reader, extractor=extractor).run(
+            fixtures().profile, request,
+            known={GOOGLE + "/": {hash_value}, MICROSOFT: {hash_value}}, as_of=NOW,
+        )
+        self.assertEqual(reader.calls, [GOOGLE])
         self.assertFalse(extractor.calls)
         self.assertFalse(result.candidates)
 
@@ -157,6 +172,11 @@ class LiveDiscoveryTests(unittest.TestCase):
         )
         self.assertEqual(canonical_source_url(lesson), module)
         self.assertTrue(source_allowed(lesson, (Kind.LEARNING,)))
+
+    def test_directory_slash_variants_share_one_canonical_opportunity_url(self):
+        url = "https://careers.cern/programmes/short-term-internship"
+        self.assertEqual(canonical_source_url(url), url)
+        self.assertEqual(canonical_source_url(url + "/"), url)
 
     def test_unverified_keywords_are_excluded_and_search_calls_are_capped(self):
         from opportunity_hunter.domain.models.profile import (
