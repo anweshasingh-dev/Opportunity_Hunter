@@ -140,11 +140,34 @@ class AppTests(unittest.TestCase):
         self.app.switch_page("app_pages/saved.py").run()
         self.app.button(key="saved_start_internship-eligible").click().run()
         self.app.switch_page("app_pages/applications.py").run()
+        self.assertIn(
+            "Deadline & reminders",
+            [item.value for item in self.app.subheader],
+        )
+        self.assertIn(
+            "Write your application draft",
+            [item.value for item in self.app.subheader],
+        )
+        self.assertEqual(
+            self.app.button(key="application_create_draft").label,
+            "Create my first draft",
+        )
+        self.assertTrue(any(
+            item.key and item.key.startswith("application_reminder_lead_")
+            for item in self.app.segmented_control
+        ))
         self.app.button(key="application_create_draft").click().run()
         self.app.switch_page("app_pages/applications.py").run()
         self.assertFalse(self.app.exception)
         self.assertTrue(self.app.text_area)
         self.assertTrue(all(not item.disabled for item in self.app.text_area))
+        self.assertEqual(
+            self.app.button(key="application_save_draft_revision").label,
+            "Save as a new version",
+        )
+        self.assertTrue(
+            self.app.button(key="application_save_draft_revision").disabled,
+        )
         first_text = self.app.text_area[0]
         first_text.set_value((first_text.value or "") + " I am interested in this role.").run()
         self.assertTrue(self.app.button(key="application_approve_draft").disabled)
