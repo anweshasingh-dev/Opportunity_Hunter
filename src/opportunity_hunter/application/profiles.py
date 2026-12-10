@@ -13,6 +13,7 @@ from opportunity_hunter.domain.models.document import (
     DocumentText,
     quote_supported,
 )
+from opportunity_hunter.domain.services.document_evidence import document_value_supported
 from opportunity_hunter.domain.models.profile import (
     EvidenceType, FactValue, ProfileFact, ProfileField, UserProfile, VerificationState,
 )
@@ -136,13 +137,27 @@ class ProfileService:
                 raise ValueError(
                     f"The document does not support the proposed {confirmation.field.value} value."
                 )
+            if not document_value_supported(confirmation.field, confirmation.value, confirmation.quote):
+                raise ValueError(
+                    f"The quote does not explicitly support the selected {confirmation.field.value} value. "
+                    "Use the value stated in the quote, or enter and confirm it manually in Profile."
+                )
             existing = facts.get(confirmation.field)
             if existing and existing.value == confirmation.value:
-                if existing.verification == VerificationState.VERIFIED:
+                if (
+                    existing.verification == VerificationState.VERIFIED
+                    and existing.evidence_type == EvidenceType.DOCUMENT
+                    and existing.evidence_quote == confirmation.quote
+                    and existing.evidence_page == confirmation.page_number
+                    and existing.evidence_file == document.file_name
+                ):
                     continue
                 facts[confirmation.field] = ProfileFact(
                     id=existing.id, field=confirmation.field, value=confirmation.value,
                     evidence_type=EvidenceType.DOCUMENT,
+                    evidence_quote=confirmation.quote,
+                    evidence_page=confirmation.page_number,
+                    evidence_file=document.file_name,
                     evidence_ref=(
                         f"document:{document.content_hash[:24]}:"
                         f"p{confirmation.page_number}:{confirmation.field.value}"
@@ -155,6 +170,9 @@ class ProfileService:
                 id=existing.id if existing else str(uuid4()),
                 field=confirmation.field, value=confirmation.value,
                 evidence_type=EvidenceType.DOCUMENT,
+                evidence_quote=confirmation.quote,
+                evidence_page=confirmation.page_number,
+                evidence_file=document.file_name,
                 evidence_ref=(
                     f"document:{document.content_hash[:24]}:"
                     f"p{confirmation.page_number}:{confirmation.field.value}"

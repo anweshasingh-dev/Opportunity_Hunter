@@ -164,7 +164,7 @@ class VerifiedDraftingTests(unittest.TestCase):
                 as_of=self.as_of, now=self.as_of + timedelta(minutes=1),
             )
             self.assertTrue(edited.sections[0].user_edited)
-            with self.assertRaisesRegex(DraftingError, "Review your edited wording"):
+            with self.assertRaisesRegex(DraftingError, "unsupported"):
                 service.approve(
                     self.fixture.profile.id, edited.id, as_of=self.as_of,
                     now=self.as_of + timedelta(minutes=2),
@@ -173,8 +173,8 @@ class VerifiedDraftingTests(unittest.TestCase):
             service = self.service(connection)
             loaded = SQLiteApplicationDraftRepository(connection).latest(self.workspace.id)
             self.assertEqual(loaded, edited)
-            approved = service.approve(
-                self.fixture.profile.id, edited.id, as_of=self.as_of,
-                now=self.as_of + timedelta(minutes=3), reviewed_edits=True,
-            )
-            self.assertEqual(approved.status, DraftStatus.APPROVED)
+            with self.assertRaisesRegex(DraftingError, "unsupported"):
+                service.approve(
+                    self.fixture.profile.id, edited.id, as_of=self.as_of,
+                    now=self.as_of + timedelta(minutes=3), reviewed_edits=True,
+                )

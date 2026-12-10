@@ -68,9 +68,9 @@ For Olostep web search, add OLOSTEP_API_KEY to your existing .env. DISCOVERY_MAX
 
 Open Find opportunities, select categories and inspect the planned queries, then click Find opportunities. Approved-source scan uses the same page reader and Gemini extraction without calling Olostep. Pending candidates survive refreshes and restarts. Review the fetched source and explicitly import selected candidates into Discover; importing or dismissing does not make model calls.
 
-The four live categories are internships, jobs, research conferences and learning opportunities. Curated seeds cover CERN programmes, ICML 2027 and Google/Microsoft learning. This is narrow official-source discovery, not comprehensive coverage or a guarantee of a currently open vacancy. Five seeds are configured, and runs fetch at most the selected one to four pages.
+The four live categories are internships, jobs, research conferences and learning opportunities. Curated seeds cover CERN programmes, ICML 2027 and Google/Microsoft learning. This is narrow official-source discovery, not comprehensive coverage or a guarantee of a currently open vacancy. Nine seeds are configured, and runs fetch at most the selected one to four pages.
 
-Limits: four search calls, four results per query, 90 seconds checked between calls, bounded HTTP timeouts and no automatic retries. The model reservation is an estimate, not a provider billing cap. Activity shows queries, selected URLs, source hashes, fallback decisions, failures and usage. See docs/evaluations/live-discovery.md for verification.
+Limits: four search calls, six results per query, 90 seconds checked between calls, bounded HTTP timeouts and no automatic retries. The model reservation is an estimate, not a provider billing cap. Activity shows queries, selected URLs, source hashes, fallback decisions, failures and usage. See docs/evaluations/live-discovery.md for verification.
 
 ## Documents, preferences and email import
 
@@ -80,11 +80,11 @@ Documents accepts `.txt`, `.md`, `.pdf`, `.docx`, `.png`, `.jpg`, `.jpeg`, `.tif
 brew install tesseract
 ~~~
 
-Without Tesseract, OCR-dependent uploads fail with a visible message. They are not silently treated as empty or successful. Each proposed profile field is a literal quote from a page and requires explicit confirmation; the original file is not stored. Upload only synthetic or non-sensitive documents while testing.
+Without Tesseract, OCR-dependent uploads fail with a visible message. They are not silently treated as empty or successful. Each proposal cites literal page text and must pass supported value/quote checks before confirmation. Confirmed facts retain the quote, page and filename; original uploads are not stored. Upload only synthetic or non-sensitive documents while testing.
 
 Preferences parses narrow special-note phrasing (category priority, remote/onsite/hybrid mode, weekly hours and meeting load) into an editable draft. Confirm it to save. Preference alignment is displayed separately from eligibility and never creates a hard failure. Unstated opportunity details remain Unknown.
 
-Email import accepts one pasted message or one `.eml` file up to 5 MB. Attachments are ignored. The app quotes the exact subject/body/link text, proposes fields, and requires category selection and review confirmation before import. The linked official page is the duplicate identity; re-importing the same review is idempotent. No mailbox is connected to the import flow. The separate n8n reminder workflow can send an approved message from a demo Gmail account; direct Gmail mailbox OAuth remains future work. See [docs/google-oauth.md](docs/google-oauth.md).
+Email import accepts one pasted message or one `.eml` file up to 5 MB. Attachments are ignored. The app proposes quote-backed fields. Before import, use Fetch official source for review, resolve conflicting claims, select the category and confirm the official requirements. Only approved official host/path scopes can be fetched; unsupported links remain leads. The checked page is retained with the email provenance. The linked official page is the duplicate identity; re-importing the same review is idempotent. No mailbox is connected to the import flow. The separate n8n reminder workflow can send an approved message from a demo Gmail account; direct Gmail mailbox OAuth remains future work. See [docs/google-oauth.md](docs/google-oauth.md).
 
 ## Calendar files and stored reminders
 

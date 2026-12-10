@@ -57,7 +57,9 @@ class ApplicationService:
         aware_datetime(now)
         existing = self.workspaces.get_for_opportunity(profile_id, opportunity_id)
         if existing is not None:
-            return StartApplicationResult(existing, created=False)
+            return StartApplicationResult(self.synchronize(
+                profile_id, existing.id, as_of=as_of, now=now,
+            ), created=False)
         profile = self.profiles.get(profile_id)
         if profile is None:
             raise LookupError(f"Profile not found: {profile_id}")
@@ -147,6 +149,48 @@ class ApplicationService:
             title="Application checklist updated",
             description=f"Updated checklist for {workspace.opportunity_id}.",
             occurred_at=now,
+        ))
+        return updated
+
+
+
+    def synchronize(
+        self, profile_id: str, workspace_id: str, *, as_of: datetime, now: datetime,
+    ) -> ApplicationWorkspace:
+        """Refresh a changed source while preserving only unchanged checklist progress."""
+        workspace = self.workspaces.get(workspace_id)
+        if workspace is None or workspace.profile_id != profile_id:
+            raise LookupError("The application workspace is unavailable.")
+        opportunity = self.opportunities.get(workspace.opportunity_id)
+        profile = self.profiles.get(profile_id)
+        if opportunity is None or profile is None:
+            raise LookupError("The application source or profile is unavailable.")
+        if workspace.snapshot_id == opportunity.source.id:
+            return workspace
+        previous_source = self.opportunities.get_snapshot(workspace.snapshot_id)
+        old_items = {item.id: item for item in workspace.checklist}
+        items = []
+        for item in build_checklist(workspace.id, profile, opportunity, as_of=as_of):
+            old = old_items.get(item.id)
+            if old is not None and old.model_dump(exclude={"state"}) == item.model_dump(exclude={"state"}):
+                item = item.model_copy(update={"state": old.state})
+            items.append(item)
+        updated = ApplicationWorkspace.model_validate({
+            **workspace.model_dump(), "snapshot_id": opportunity.source.id,
+            "profile_version": profile.version, "checklist": tuple(items), "updated_at": now,
+        })
+        self.workspaces.save(updated)
+        old_deadline = previous_source.primary_deadline if previous_source else None
+        new_deadline = opportunity.primary_deadline
+        self.activity.save(ActivityEvent(
+            id=str(uuid4()), profile_id=profile_id, kind=ActivityKind.CHECKLIST_UPDATED,
+            title="Application source changed",
+            description=(
+                f"Updated checklist for {opportunity.title}. "
+                f"Previous primary deadline: {old_deadline.at.isoformat() if old_deadline else 'unknown'}. "
+                f"Current primary deadline: {new_deadline.at.isoformat() if new_deadline else 'unknown'}. "
+                "Changed tasks need review; unchanged task progress was preserved."
+            ), occurred_at=now,
         ))
         return updated
 

@@ -27,6 +27,7 @@ def reminder_payload_hash(
     *, profile_id: str, workspace_id: str, opportunity_id: str, deadline_id: str,
     deadline_at: datetime, subject: str, message: str,
     remind_at: datetime | None = None,
+    source_snapshot_id: str | None = None,
 ) -> str:
     payload = {
         "profile_id": profile_id,
@@ -39,6 +40,8 @@ def reminder_payload_hash(
     }
     # Keep old persisted proposals valid while binding every newly scheduled
     # proposal to its exact delivery time.
+    if source_snapshot_id is not None:
+        payload["source_snapshot_id"] = source_snapshot_id
     if remind_at is not None:
         payload["remind_at"] = remind_at.isoformat()
     return sha256(
@@ -59,6 +62,7 @@ class ReminderProposal(DomainModel):
     opportunity_id: Identifier
     deadline_id: Identifier
     deadline_label: NonEmptyText
+    source_snapshot_id: Identifier | None = None
     deadline_at: datetime
     subject: NonEmptyText
     message: NonEmptyText
@@ -74,6 +78,8 @@ class ReminderProposal(DomainModel):
     delivery_error: NonEmptyText | None = None
     remind_at: datetime | None = None
     automatic_delivery: StrictBool = False
+    delivery_claimed: StrictBool = False
+    invalidation_reason: NonEmptyText | None = None
 
     @field_validator(
         "deadline_at", "created_at", "reviewed_at", "delivery_attempted_at", "delivered_at",
@@ -93,7 +99,7 @@ class ReminderProposal(DomainModel):
             deadline_at=self.deadline_at,
             subject=self.subject,
             message=self.message,
-            remind_at=self.remind_at,
+            remind_at=self.remind_at, source_snapshot_id=self.source_snapshot_id,
         )
         if self.payload_hash != expected_hash:
             raise ValueError("the reminder payload hash does not match the exact message")
@@ -129,6 +135,10 @@ class ReminderProposal(DomainModel):
                 raise ValueError("a denied reminder cannot have delivery history")
         if self.status == ReminderStatus.APPROVED and self.reviewed_at is None:
             raise ValueError("an approved reminder requires a review time")
+        if self.delivery_claimed and (
+            self.status != ReminderStatus.APPROVED or self.delivered_at is not None or self.automatic_delivery
+        ):
+            raise ValueError("only an approved, undelivered and disarmed reminder can be claimed")
         if self.automatic_delivery:
             if self.status != ReminderStatus.APPROVED or self.remind_at is None:
                 raise ValueError("automatic delivery requires an approved scheduled reminder")

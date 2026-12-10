@@ -197,7 +197,8 @@ class DocumentExtractionTests(unittest.TestCase):
             skills = updated.fact_for(ProfileField.SKILLS)
             self.assertIsNotNone(skills)
             assert skills is not None
-            self.assertEqual(skills.evidence_type, EvidenceType.SYNTHETIC)
+            self.assertEqual(skills.evidence_type, EvidenceType.DOCUMENT)
+            self.assertEqual(skills.evidence_quote, proposals[ProfileField.SKILLS].quote)
             hours = updated.fact_for(ProfileField.HOURS_PER_WEEK)
             assert hours is not None
             self.assertEqual(hours.value, 20)

@@ -9,6 +9,7 @@ from pydantic import Field, field_validator, model_validator
 from opportunity_hunter.domain.models.common import DomainModel, Identifier, NonEmptyText, aware_datetime
 from opportunity_hunter.domain.models.opportunity import CommunicationLoad, OpportunityType
 from opportunity_hunter.domain.models.preferences import WorkModePreference
+from opportunity_hunter.domain.services.document_evidence import document_value_supported
 from opportunity_hunter.domain.models.profile import (
     FactValue,
     ProfileField,
@@ -82,6 +83,8 @@ class ProposedProfileField(DomainModel):
     @model_validator(mode="after")
     def validate_value(self) -> Self:
         validate_fact_value(self.field, self.proposed_value)
+        if not document_value_supported(self.field, self.proposed_value, self.quote):
+            raise ValueError("the proposed value is not supported by the quote")
         return self
 
 
@@ -139,6 +142,8 @@ class DocumentFieldProposal(DomainModel):
     @model_validator(mode="after")
     def validate_value(self) -> Self:
         validate_fact_value(self.field, self.proposed_value)
+        if not document_value_supported(self.field, self.proposed_value, self.quote):
+            raise ValueError("the proposed value is not supported by the quote")
         return self
 
 

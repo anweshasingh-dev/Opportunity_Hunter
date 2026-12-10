@@ -49,7 +49,7 @@ class MigrationUpgradeTests(unittest.TestCase):
             finally:
                 connection.close()
 
-            self.assertEqual(version, 9)
+            self.assertEqual(version, 10)
             self.assertEqual(rows, [("profile-existing", 1)])
             self.assertTrue({"profile_preferences", "reminder_proposals"} <= tables)
 

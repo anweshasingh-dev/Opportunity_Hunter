@@ -12,7 +12,7 @@ from opportunity_hunter.domain.models.opportunity import DeadlinePolicy, Opportu
 from opportunity_hunter.domain.models.profile import UserProfile, VerificationState
 from opportunity_hunter.domain.services.comparisons import compare
 
-RULE_VERSION = "1.1.0"
+RULE_VERSION = "1.2.0"
 
 
 def availability_at(opportunity: Opportunity, as_of: datetime) -> AvailabilityStatus:
@@ -34,6 +34,14 @@ class EligibilityEngine:
         self, profile: UserProfile, opportunity: Opportunity, *, as_of: datetime
     ) -> EligibilityEvaluation:
         aware_datetime(as_of)
+        if opportunity.source.kind == "email" and opportunity.verified_official_source is None:
+            return EligibilityEvaluation(
+                id=str(uuid4()), profile_id=profile.id, profile_version=profile.version,
+                opportunity_id=opportunity.id, snapshot_id=opportunity.source.id,
+                rule_version=RULE_VERSION, evaluated_at=as_of, status=EligibilityStatus.UNKNOWN,
+                availability=AvailabilityStatus.UNKNOWN, results=(),
+                summary="This legacy email listing needs official-source verification before it can be matched.",
+            )
         results = tuple(
             self._evaluate_criterion(profile, criterion, as_of)
             for criterion in opportunity.criteria

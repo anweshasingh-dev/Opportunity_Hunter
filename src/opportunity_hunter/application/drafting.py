@@ -81,6 +81,9 @@ class DraftingService:
         profile = self.profiles.get(profile_id)
         if profile is None:
             raise LookupError(f"Profile not found: {profile_id}")
+        latest_source = self.opportunities.get(workspace.opportunity_id)
+        if latest_source is None or latest_source.source.id != workspace.snapshot_id:
+            raise DraftingError("The source changed. Refresh Applications before preparing or approving a draft.")
         opportunity = self.opportunities.get_snapshot(workspace.snapshot_id)
         if opportunity is None or opportunity.id != workspace.opportunity_id:
             raise DraftingError("The application source snapshot is unavailable.")
@@ -146,6 +149,12 @@ class DraftingService:
                 revised_sections.append(section.model_copy(update={
                     "text": new_text,
                     "user_edited": new_text != section.text,
+                    "supported": section.supported and " ".join(new_text.split()) == " ".join(section.text.split()),
+                    "warning": (
+                        "Free-form wording cannot be verified from citation IDs. Restore the evidence template "
+                        "before approval; your edited draft can still be saved."
+                        if " ".join(new_text.split()) != " ".join(section.text.split()) else section.warning
+                    ),
                 }))
             sections = tuple(revised_sections)
         draft = ApplicationDraft(
@@ -218,6 +227,20 @@ class DraftingService:
         available_ids = {fact.id for fact in request.facts}
         if any(set(section.fact_ids) - available_ids for section in draft.sections):
             raise DraftingError("A cited fact is no longer verified for this date. Create a fresh draft.")
+        # Re-render citations to check legacy drafts too; review alone cannot verify arbitrary prose.
+        canonical = self._render_sections(draft.id, request, DraftProposal(
+            provider="local-validation", model="verified-fact-template", prompt_version="verified-draft-v1",
+            selections=tuple(DraftSelection(
+                requirement_id=section.requirement_ids[0], fact_ids=section.fact_ids,
+            ) for section in draft.sections),
+        ))
+        if any(
+            not expected.supported or " ".join(expected.text.split()) != " ".join(actual.text.split())
+            for actual, expected in zip(draft.sections, canonical, strict=True)
+        ):
+            raise DraftingError(
+                "This draft contains unsupported wording. Restore the verified-fact template before approval."
+            )
         if not draft.is_fully_supported:
             raise DraftingError("Resolve every unsupported section before approving this draft.")
         if any(section.user_edited for section in draft.sections) and not reviewed_edits:
@@ -253,7 +276,7 @@ class DraftingService:
                 fact for fact in known
                 if requirement.profile_field is not None and fact.field != requirement.profile_field
             )
-            supported = bool(known) and not unknown and not mismatched
+            supported = requirement.profile_field is not None and bool(known) and not unknown and not mismatched
             if supported:
                 evidence = "; ".join(
                     f"{fact.field.value.replace('_', ' ')}: {display_fact_value(fact.value)}"

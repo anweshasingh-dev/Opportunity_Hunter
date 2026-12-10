@@ -175,6 +175,9 @@ class AppTests(unittest.TestCase):
         self.app.switch_page("app_pages/applications.py").run()
         self.assertTrue(self.app.button(key="application_approve_draft").disabled)
         self.app.checkbox(key=next(item.key for item in self.app.checkbox if item.key and item.key.startswith("application_review_edits_"))).check().run()
+        self.assertTrue(self.app.button(key="application_approve_draft").disabled)
+        self.app.button(key="application_restore_template").click().run()
+        self.assertFalse(self.app.exception)
         self.assertFalse(self.app.button(key="application_approve_draft").disabled)
         self.app.button(key="application_approve_draft").click().run()
 

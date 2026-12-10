@@ -212,10 +212,14 @@ def render_detail(match: OpportunityMatch, store: WebStore, *, origin: str) -> N
     st.caption(f"Retrieved: {format_datetime(opportunity.source.retrieved_at)}")
     if opportunity.source.kind.value == "email":
         st.caption(f"Imported from email: {opportunity.source.label or 'subject unavailable'}")
-        st.warning(
-            "The stored excerpt is the reviewed email, not the official page. "
-            "Open the link and verify requirements and dates before applying."
-        )
+        checked = opportunity.verified_official_source
+        if checked is None:
+            st.warning("This legacy email needs official-source verification before eligibility can be established.")
+        else:
+            st.caption(f"Official source checked: {format_datetime(checked.retrieved_at)}")
+            with st.expander("Read the checked official page"):
+                st.text(checked.text)
+            st.caption("Literal claim support was checked; verify that the source requirements are complete.")
         st.link_button("Open linked official source", opportunity.source.url)
     elif opportunity.is_synthetic:
         st.caption("This is a fixture snapshot. The example.org URL is a placeholder.")

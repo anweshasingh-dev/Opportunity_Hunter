@@ -1,6 +1,7 @@
 """Browser workflows for email review and approval-gated reminders."""
 
 from datetime import date, time
+from tests.support_verification import verified_email_source
 import tempfile
 import unittest
 from pathlib import Path
@@ -15,7 +16,7 @@ BODY = """The Example Foundation scholarship supports public-interest technology
 
 Applicants must be currently enrolled students.
 Application deadline: 2026-12-15T23:59:00+05:30
-Apply at https://example.org/email-scholarship
+Apply at https://developers.google.com/machine-learning/crash-course
 """
 
 
@@ -60,6 +61,13 @@ class ReviewedWorkflowUITests(unittest.TestCase):
         self.assertTrue(any("Email details to review" in item.value for item in self.app.subheader))
         self.assertTrue(any("Applicants must be currently enrolled students." in item.value for item in self.app.text))
 
+        verify_key = next(item.key for item in self.app.button if item.key and item.key.startswith("email_verify_"))
+        with patch(
+            "opportunity_hunter.infrastructure.public_source.OfficialPageReader.fetch_url",
+            return_value=verified_email_source(self.app.session_state["email_source"]),
+        ) as fetch:
+            self.app.button(key=verify_key).click().run()
+        fetch.assert_called_once()
         confirm_key = next(
             item.key for item in self.app.checkbox if item.key and item.key.startswith("email_confirm_")
         )

@@ -93,6 +93,7 @@ class Opportunity(DomainModel):
     description: NonEmptyText
     is_synthetic: StrictBool
     source: SourceSnapshot
+    verified_official_source: SourceSnapshot | None = None
     criteria: tuple[EligibilityCriterion, ...] = ()
     eligibility_open_to_all: StrictBool = False
     unresolved_requirements: tuple[NonEmptyText, ...] = ()

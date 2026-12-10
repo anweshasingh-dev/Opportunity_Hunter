@@ -4,6 +4,8 @@ Opportunity Hunter is an evidence-backed opportunity discovery and application-p
 
 > Status: the offline catalog, deterministic eligibility, relevance ranking, four recommendation lanes, bounded live discovery, reviewed import, application checklists, verified-fact drafting, quote-backed document extraction, confirmed preferences, reviewed email import, downloadable calendar files and approval-gated reminders are implemented. An approved reminder can be armed for a chosen lead time; a one-shot worker atomically claims due reminders and delivers each exact payload once to a signed n8n webhook. The verified demo workflow deduplicates the request, creates an event in a demo Google Calendar and sends the reviewed message to a fixed demo Gmail recipient. Direct Google OAuth or mailbox access inside the app and Crustdata enrichment are not implemented; the host must schedule the worker.
 
+Current review and delivery safeguards, compatibility behavior and remaining external limits are documented in [docs/review-guards.md](docs/review-guards.md).
+
 ## App screenshots
 
 | Discover opportunities | Review and edit your profile |

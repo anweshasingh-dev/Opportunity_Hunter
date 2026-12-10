@@ -1,5 +1,7 @@
 # Signed n8n reminder delivery
 
+See [the 10 December guard updates](review-guards.md) for shared manual/worker claims, enforced retry limits, source invalidation and interrupted-claim recovery. Existing 5 December observations below remain historical verification, not a fresh inspection of the hosted instance.
+
 ## What is implemented
 
 The app prepares a reminder proposal locally from an application checklist,

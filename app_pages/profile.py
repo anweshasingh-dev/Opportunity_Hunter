@@ -158,7 +158,10 @@ with st.expander("Saved evidence & verification state"):
     st.dataframe(
         [{"Fact": fact.field.value.replace("_", " ").capitalize(),
           "Value": format_value(fact.value), "Verification": fact.verification.value.capitalize(),
-          "Evidence": fact.evidence_type.value.replace("_", " ").capitalize()}
+          "Evidence": fact.evidence_type.value.replace("_", " ").capitalize(),
+          "Quote": fact.evidence_quote or "Not retained in legacy evidence",
+          "Document": fact.evidence_file or "",
+          "Page": fact.evidence_page}
          for fact in profile.facts],
         hide_index=True, alt="Saved synthetic profile facts and their verification states",
     )

@@ -61,6 +61,8 @@ def _slug(value: str) -> str:
 
 def build_calendar_file(opportunity: Opportunity) -> CalendarFile:
     """Create a download-only event; this does not write to any calendar."""
+    if opportunity.source.kind == "email" and opportunity.verified_official_source is None:
+        raise CalendarFileError("Verify this email listing against its official source before exporting a deadline.")
     deadline = opportunity.primary_deadline
     if opportunity.deadline_policy != DeadlinePolicy.FIXED or deadline is None:
         raise CalendarFileError(

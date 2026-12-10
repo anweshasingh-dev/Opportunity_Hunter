@@ -156,10 +156,15 @@ def render_checklist_item(
             else:
                 with st.expander("What the listing says", icon=":material/description:"):
                     st.text(item.source_excerpt)
+        state_key = f"checklist_state_{item.id}"
+        snapshot_key = f"checklist_snapshot_{item.id}"
+        if st.session_state.get(snapshot_key) != workspace.snapshot_id or state_key not in st.session_state:
+            st.session_state[state_key] = item.state
+            st.session_state[snapshot_key] = workspace.snapshot_id
         value = st.segmented_control(
             f"Progress for {item.label}",
             tuple(ChecklistItemState),
-            default=item.state,
+            default=None,
             format_func=lambda state: STATE_LABELS[state],
             key=f"checklist_state_{item.id}",
             disabled=locked,
@@ -395,9 +400,31 @@ else:
                 )
             st.caption("Message preview")
             st.text(proposal.message)
+            if proposal.delivery_claimed:
+                st.warning(
+                    "Delivery has been claimed. Its outcome is not yet confirmed. "
+                    "If the worker stopped, check the n8n execution before recovering this claim."
+                )
+                reviewed_claim = st.checkbox(
+                    "I stopped the sender and confirmed n8n did not accept this exact payload.",
+                    key=f"reminder_recover_confirm_{proposal.id}",
+                )
+                if st.button(
+                    "Release interrupted delivery claim", key=f"reminder_recover_{proposal.id}",
+                    disabled=not reviewed_claim,
+                ):
+                    try:
+                        store.recover_reminder_claim(
+                            proposal.id, now=now, reviewed_not_accepted=reviewed_claim,
+                        )
+                    except (ReminderError, ValueError) as error:
+                        st.error(str(error))
+                    else:
+                        st.session_state["flash"] = "Interrupted claim released. No message was sent."
+                        st.rerun()
             if proposal.delivered_at is not None:
                 st.success(
-                    f"Delivered to n8n at {format_datetime(proposal.delivered_at)}.",
+                    f"Accepted by n8n at {format_datetime(proposal.delivered_at)}. Email/calendar delivery is not confirmed.",
                     icon=":material/mark_email_read:",
                 )
             elif proposal.delivery_error:
@@ -405,7 +432,7 @@ else:
                     f"Last delivery attempt failed: {proposal.delivery_error}",
                     icon=":material/error:",
                 )
-                if n8n_ready and proposal.status == ReminderStatus.APPROVED:
+                if n8n_ready and proposal.status == ReminderStatus.APPROVED and proposal.delivery_attempts < 2:
                     if st.button(
                         "Retry delivery once",
                         key=f"reminder_retry_{proposal.id}",
@@ -421,7 +448,7 @@ else:
                             st.error(str(error))
                         else:
                             st.session_state["flash"] = (
-                                "Reminder delivered after the manual retry."
+                                "Reminder accepted by n8n after the retry; downstream delivery is unconfirmed."
                                 if result.delivery_error is None else
                                 "Delivery still failed; the reminder remains approved locally."
                             )
@@ -504,7 +531,7 @@ else:
                             st.error(str(error))
                         else:
                             st.session_state["flash"] = (
-                                "Reminder delivered to n8n."
+                                "Reminder accepted by n8n; downstream delivery is unconfirmed."
                                 if result.delivery_error is None else
                                 "Delivery failed; the approval was kept for manual recovery."
                             )
@@ -512,7 +539,7 @@ else:
             elif proposal.status == ReminderStatus.DENIED:
                 st.caption("Denied. No message will be sent.")
             else:
-                st.caption("Expired. The deadline passed before this reminder was delivered.")
+                st.caption(proposal.invalidation_reason or "Expired. The deadline passed before delivery.")
 
             with st.expander("Technical details", icon=":material/fingerprint:"):
                 st.caption(f"Deadline: {format_datetime(proposal.deadline_at)}")
@@ -618,6 +645,21 @@ else:
                 icon=":material/sync_problem:",
             )
 
+        if any(section.user_edited for section in latest_draft.sections) and st.button(
+            "Restore verified fact template", key="application_restore_template",
+            help="Creates a new revision using only the selected verified facts.",
+        ):
+            try:
+                store.revise_application_draft(
+                    workspace.id,
+                    {section.requirement_ids[0]: section.fact_ids for section in latest_draft.sections},
+                    as_of=as_of,
+                )
+            except (LookupError, ValueError, DraftingError) as error:
+                st.error(str(error))
+            else:
+                st.session_state["flash"] = "Verified fact template restored in a new revision."
+                st.rerun()
         st.markdown("#### Draft sections")
         st.caption("Edit the response on the left and check its evidence on the right.")
         for section in latest_draft.sections:
@@ -670,10 +712,7 @@ else:
                         ):
                             st.text(requirement.source_excerpt)
                     if section.warning:
-                        st.warning(
-                            "Add a relevant confirmed detail in Profile before approval.",
-                            icon=":material/person_alert:",
-                        )
+                        st.warning(section.warning, icon=":material/person_alert:")
                     elif section.fact_ids:
                         st.caption(
                             ":material/verified_user: Grounded in the confirmed facts above."
@@ -729,7 +768,7 @@ else:
         with approval_text:
             st.markdown("#### Final review")
             st.caption(
-                "Approval marks this version as checked in Opportunity Hunter. It does not "
+                "Approval verifies the local fact template. Free-form edits remain unverified and cannot be approved. It does not "
                 "submit an application."
             )
             if any(section.user_edited for section in latest_draft.sections):

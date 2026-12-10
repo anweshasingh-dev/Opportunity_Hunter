@@ -91,6 +91,9 @@ class ProfileFact(DomainModel):
     value: FactValue
     evidence_type: EvidenceType
     evidence_ref: NonEmptyText
+    evidence_quote: NonEmptyText | None = None
+    evidence_page: int | None = Field(default=None, ge=1)
+    evidence_file: NonEmptyText | None = None
     verification: VerificationState = VerificationState.UNVERIFIED
     verified_at: datetime | None = None
 
@@ -102,6 +105,10 @@ class ProfileFact(DomainModel):
     @model_validator(mode="after")
     def validate_evidence(self) -> Self:
         validate_fact_value(self.field, self.value)
+        evidence = (self.evidence_quote, self.evidence_page, self.evidence_file)
+        if any(item is not None for item in evidence):
+            if self.evidence_type != EvidenceType.DOCUMENT or any(item is None for item in evidence):
+                raise ValueError("document quote, page and filename must be stored together")
         if self.verification == VerificationState.VERIFIED and self.verified_at is None:
             raise ValueError("verified facts require verified_at")
         if self.verification == VerificationState.UNVERIFIED and self.verified_at is not None:

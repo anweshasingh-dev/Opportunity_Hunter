@@ -36,18 +36,19 @@ class SQLiteReminderRepository:
             "INSERT INTO reminder_proposals"
             "(id, profile_id, workspace_id, opportunity_id, deadline_id, deadline_at, "
             "status, idempotency_key, created_at, remind_at, automatic_delivery, "
-            "delivery_attempts, payload) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+            "delivery_attempts, delivery_claimed, payload) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
             "ON CONFLICT(id) DO UPDATE SET status=excluded.status, "
             "remind_at=excluded.remind_at, automatic_delivery=excluded.automatic_delivery, "
-            "delivery_attempts=excluded.delivery_attempts, payload=excluded.payload",
+            "delivery_attempts=excluded.delivery_attempts, delivery_claimed=excluded.delivery_claimed, "
+            "payload=excluded.payload",
             (
                 proposal.id, proposal.profile_id, proposal.workspace_id,
                 proposal.opportunity_id, proposal.deadline_id,
                 proposal.deadline_at.isoformat(), proposal.status.value,
                 proposal.idempotency_key, proposal.created_at.isoformat(),
                 proposal.remind_at.isoformat() if proposal.remind_at else None,
-                int(proposal.automatic_delivery), proposal.delivery_attempts,
+                int(proposal.automatic_delivery), proposal.delivery_attempts, int(proposal.delivery_claimed),
                 proposal.model_dump_json(),
             ),
         )
@@ -92,11 +93,11 @@ class SQLiteReminderRepository:
         if not 1 <= limit <= 200:
             raise ValueError("reminder claim limit must be between 1 and 200")
         rows = self.connection.execute(
-            "UPDATE reminder_proposals SET automatic_delivery=0 "
+            "UPDATE reminder_proposals SET automatic_delivery=0, delivery_claimed=1 "
             "WHERE id IN ("
             "SELECT id FROM reminder_proposals "
-            "WHERE status=? AND automatic_delivery=1 AND delivery_attempts=0 "
-            "AND remind_at IS NOT NULL AND remind_at<=? AND deadline_at>? "
+            "WHERE status=? AND automatic_delivery=1 AND delivery_attempts=0 AND delivery_claimed=0 "
+            "AND remind_at IS NOT NULL AND julianday(remind_at)<=julianday(?) AND julianday(deadline_at)>julianday(?) "
             "ORDER BY remind_at, created_at, id LIMIT ?"
             ") AND automatic_delivery=1 RETURNING payload",
             (ReminderStatus.APPROVED.value, now.isoformat(), now.isoformat(), limit),
@@ -105,7 +106,7 @@ class SQLiteReminderRepository:
         for row in rows:
             proposal = ReminderProposal.model_validate_json(row["payload"])
             updated = ReminderProposal.model_validate({
-                **proposal.model_dump(), "automatic_delivery": False,
+                **proposal.model_dump(), "automatic_delivery": False, "delivery_claimed": True,
             })
             self.connection.execute(
                 "UPDATE reminder_proposals SET payload=? WHERE id=?",
@@ -116,3 +117,26 @@ class SQLiteReminderRepository:
             claimed,
             key=lambda item: (item.remind_at or item.deadline_at, item.created_at, item.id),
         ))
+
+
+    def claim_delivery(self, proposal_id: str, *, now: datetime) -> ReminderProposal | None:
+        """Atomically reserve one manual attempt; allow one initial attempt and one retry."""
+        row = self.connection.execute(
+            "UPDATE reminder_proposals SET automatic_delivery=0, delivery_claimed=1 "
+            "WHERE id=? AND status=? AND delivery_claimed=0 AND delivery_attempts<2 "
+            "AND julianday(deadline_at)>julianday(?) RETURNING payload",
+            (proposal_id, ReminderStatus.APPROVED.value, now.isoformat()),
+        ).fetchone()
+        if row is None:
+            return None
+        proposal = ReminderProposal.model_validate_json(row["payload"])
+        if proposal.delivered_at is not None:
+            self.connection.execute(
+                "UPDATE reminder_proposals SET delivery_claimed=0 WHERE id=?", (proposal.id,),
+            )
+            return None
+        updated = ReminderProposal.model_validate({
+            **proposal.model_dump(), "automatic_delivery": False, "delivery_claimed": True,
+        })
+        self.save(updated)
+        return updated

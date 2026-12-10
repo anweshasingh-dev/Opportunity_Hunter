@@ -5,6 +5,8 @@ from datetime import date, datetime, time, timedelta, timezone
 import streamlit as st
 from pydantic import ValidationError
 
+from opportunity_hunter.application.extraction import ExtractionError
+from opportunity_hunter.infrastructure.source_registry import source_allowed, canonical_source_url
 from opportunity_hunter.application.email_imports import EmailImportError
 from opportunity_hunter.domain.models.email_import import (
     EmailImportDecision,
@@ -22,7 +24,7 @@ st.caption("Paste an email or upload an .eml file, review the extracted quotes, 
 with st.expander("About email import & Gmail status"):
     st.markdown(
         "- **Local only:** Gmail is not connected; nothing reads your inbox or sends email.\n"
-        "- Files and pasted text are processed in memory and added only after you confirm.\n"
+        "- Email text remains a review candidate until an approved official page is fetched and you confirm.\n"
         "- See `docs/google-oauth.md` for the planned read-only Gmail & Calendar integration."
     )
 
@@ -208,12 +210,38 @@ with st.container(border=True):
             "No requirement wording was found. Eligibility remains Unknown; this does not mean "
             "everyone is eligible."
         )
+    verification_key = f"email_verified_{suffix}"
+    verified_source = st.session_state.get(verification_key)
+    if verified_source is not None and (
+        not source_allowed(source_url) or verified_source.url != canonical_source_url(source_url)
+    ):
+        verified_source = None
+        st.session_state.pop(verification_key, None)
+    if st.button(
+        "Fetch official source for review", key=f"email_verify_{suffix}",
+        disabled=not source_allowed(source_url),
+    ):
+        try:
+            checked = store.verify_email_source(source, source_url)
+        except (EmailImportError, ExtractionError, ValueError) as error:
+            st.error(str(error))
+        else:
+            st.session_state[verification_key] = checked
+            st.session_state.pop(f"email_confirm_{suffix}", None)
+            st.rerun()
+    if not source_allowed(source_url):
+        st.info("This link is outside the approved source scopes. Keep it as a lead; it cannot enter Discover.")
+    if verified_source is not None:
+        st.caption(f"Official page retrieved: {format_datetime(verified_source.retrieved_at)}")
+        with st.expander("Read the checked official page"):
+            st.text(verified_source.text)
     confirmed = st.checkbox(
-        "I reviewed this email and confirm these details. Only this reviewed content will be saved.",
+        "I checked the official page, resolved conflicting claims and reviewed its full requirements.",
         key=f"email_confirm_{suffix}",
     )
     submitted = st.button(
-        "Import reviewed email", type="primary", key=f"email_import_{suffix}",
+        "Import verified opportunity", type="primary", key=f"email_import_{suffix}",
+        disabled=verified_source is None,
     )
 
 if submitted:
@@ -229,12 +257,13 @@ if submitted:
                 provider=provider,
                 category=category,
                 description=description,
-                source_url=source_url,
+                source_url=verified_source.url if verified_source is not None else source_url,
                 deadline_quote=draft.deadline_quote if include_deadline else None,
                 requirement_quotes=tuple(selected_requirements),
             )
             result = store.import_email(
                 source, decision, as_of=scenario_time(), now=datetime.now(timezone.utc),
+                verified_source=verified_source,
             )
         except (EmailImportError, ValidationError, ValueError) as error:
             st.error(str(error))

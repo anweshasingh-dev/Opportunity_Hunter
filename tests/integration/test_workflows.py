@@ -1,5 +1,7 @@
 """End-to-end facade workflows for reviewed email imports and reminders."""
 
+from tests.support_verification import verified_email_source
+
 import tempfile
 import unittest
 from datetime import datetime, timezone
@@ -17,7 +19,7 @@ BODY = """The Example Foundation scholarship supports public-interest technology
 
 Applicants must be currently enrolled students.
 Application deadline: 2026-12-15T23:59:00+05:30
-Apply at https://example.org/email-scholarship
+Apply at https://developers.google.com/machine-learning/crash-course
 """
 
 
@@ -44,7 +46,7 @@ class ReviewedWorkflowTests(unittest.TestCase):
         return EmailImportDecision(
             confirmed=True, title=draft.title, provider=draft.provider,
             category=OpportunityType.SCHOLARSHIP, description=draft.description,
-            source_url=draft.source_url or "https://example.org/email-scholarship",
+            source_url=draft.source_url or "https://developers.google.com/machine-learning/crash-course",
             deadline_quote=draft.deadline_quote,
             requirement_quotes=draft.requirement_quotes,
         )
@@ -54,11 +56,13 @@ class ReviewedWorkflowTests(unittest.TestCase):
         decision = self.email_decision(source)
         first = self.store.import_email(
             source, decision, as_of=self.as_of, now=self.now,
-        )
+        verified_source=verified_email_source(source),
+                )
         second = self.store.import_email(
             source, decision, as_of=self.as_of,
             now=self.now.replace(minute=31),
-        )
+        verified_source=verified_email_source(source),
+                 )
         self.assertTrue(first.created)
         self.assertFalse(second.created)
         workspace = self.store.load(as_of=self.as_of)

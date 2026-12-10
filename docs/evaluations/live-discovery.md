@@ -1,5 +1,7 @@
 # Bounded live discovery verification - 1 December 2026
 
+> Historical report. Current configuration has nine curated seeds and allows up to six results per query; the original observed run counts below are retained.
+
 ## Delivered behavior
 
 Find opportunities searches approved official sources for internships, jobs, research conferences and learning. Queries use selected categories and at most two verified profile skills/interests. Olostep searches; the direct page reader enforces source/robots/redirect/size rules; Gemini extracts; the coordinator validates evidence and persists candidates for review. Import remains a separate confirmed action.

@@ -264,5 +264,6 @@ class ReminderServiceTests(unittest.TestCase):
             opportunity_id=proposal.opportunity_id, deadline_id=proposal.deadline_id,
             deadline_at=proposal.deadline_at, subject=proposal.subject,
             message=proposal.message, remind_at=proposal.remind_at,
+            source_snapshot_id=proposal.source_snapshot_id,
         )
         self.assertEqual(proposal.payload_hash, expected)

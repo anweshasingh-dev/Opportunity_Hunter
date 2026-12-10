@@ -57,12 +57,33 @@ def dispatch_due_reminders(
         )
     database.initialize()
     with database.transaction() as connection:
+        service = ReminderService(
+            SQLiteApplicationWorkspaceRepository(connection), SQLiteOpportunityRepository(connection),
+            SQLiteReminderRepository(connection), SQLiteActivityRepository(connection),
+        )
+        for row in connection.execute("SELECT DISTINCT profile_id, workspace_id FROM reminder_proposals").fetchall():
+            service.invalidate_stale(row["profile_id"], row["workspace_id"], now=now)
         claimed = SQLiteReminderRepository(connection).claim_due(now=now, limit=limit)
 
     delivery_sender = sender or N8NWebhookSender(settings)
     delivered = 0
     failures: list[str] = []
     for proposal in claimed:
+        with database.transaction() as connection:
+            service = ReminderService(
+                SQLiteApplicationWorkspaceRepository(connection), SQLiteOpportunityRepository(connection),
+                SQLiteReminderRepository(connection), SQLiteActivityRepository(connection),
+            )
+            reason = service.stale_reason(proposal)
+            if reason:
+                from opportunity_hunter.domain.models.reminder import ReminderProposal, ReminderStatus
+                SQLiteReminderRepository(connection).save(ReminderProposal.model_validate({
+                    **proposal.model_dump(), "status": ReminderStatus.EXPIRED,
+                    "delivery_claimed": False, "invalidation_reason": reason,
+                }))
+        if reason:
+            failures.append(f"{proposal.id}: {reason}")
+            continue
         try:
             delivery_sender.send(
                 payload=reminder_webhook_payload(proposal),

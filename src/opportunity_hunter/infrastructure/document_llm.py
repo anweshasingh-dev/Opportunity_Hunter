@@ -338,6 +338,10 @@ def _merge_with_verification(
         except ValueError:
             dropped_count += 1
             continue
+        from opportunity_hunter.domain.services.document_evidence import document_value_supported
+        if not document_value_supported(field, raw_value, item.quote):
+            dropped_count += 1
+            continue
         proposals.append(DocumentFieldProposal(
             file_name=doc.file_name,
             content_hash=doc.content_hash,
@@ -360,7 +364,7 @@ def _merge_with_verification(
         if parsed.display_name_quote and _quote_in_any_document(documents, parsed.display_name_quote)
         else None
     )
-    if not display_name or not display_name_quote:
+    if not display_name or not display_name_quote or not quote_supported(display_name, display_name_quote):
         display_name = deterministic.display_name
         display_name_quote = deterministic.display_name_quote
 
@@ -368,7 +372,9 @@ def _merge_with_verification(
     goals_quotes = tuple(
         q.strip() for q in parsed.goals_quotes if _quote_in_any_document(documents, q)
     )
-    if not goals:
+    if not goals or not goals_quotes or any(
+        goal.casefold() not in " ".join(goals_quotes).casefold() for goal in goals
+    ):
         goals = deterministic.goals
         goals_quotes = deterministic.goals_quotes
 
@@ -378,7 +384,7 @@ def _merge_with_verification(
     if truncated:
         notes.append("Some document text exceeded the model input limit and was truncated.")
     if dropped_count:
-        notes.append(f"{dropped_count} unverified suggestion(s) lacked a matching document quote and were excluded.")
+        notes.append(f"{dropped_count} suggestion(s) failed quote/value checks and were excluded.")
 
     return DocumentProfileBundle(
         documents=documents,
@@ -410,6 +416,18 @@ def _build_preferences(
     quotes = tuple(
         q.strip() for q in extracted.evidence_quotes if _quote_in_any_document(documents, q)
     )
+    if not quotes:
+        return deterministic
+    from opportunity_hunter.domain.services.preferences import PreferenceParser
+    parsed_evidence = PreferenceParser().parse(" ".join(quotes))
+    if (
+        (priorities and priorities != parsed_evidence.priority_categories)
+        or (extracted.work_mode != WorkModePreference.UNKNOWN and extracted.work_mode != parsed_evidence.work_mode)
+        or (min_hours is not None and min_hours != parsed_evidence.min_hours_per_week)
+        or (max_hours is not None and max_hours != parsed_evidence.max_hours_per_week)
+        or (extracted.meeting_load != CommunicationLoad.UNSPECIFIED and extracted.meeting_load != parsed_evidence.meeting_load)
+    ):
+        return deterministic
     notes_text = extracted.summary_notes.strip()
     has_signal = bool(
         priorities

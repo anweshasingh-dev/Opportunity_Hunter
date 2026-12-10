@@ -44,3 +44,6 @@ Thumbs.db
 /screenshots/
 recordings/
 coverage.xml
+
+# Personal learning notes
+/Learning Notes/

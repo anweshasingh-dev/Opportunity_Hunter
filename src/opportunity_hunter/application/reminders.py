@@ -127,13 +127,14 @@ class ReminderService:
             raise ReminderError("This deadline has already passed; no reminder can be prepared.")
         # Keep the target stable even when it is already in the past. In that
         # case the approved reminder is simply due on the worker's next run.
+        self.invalidate_stale(profile_id, workspace_id, now=now)
         remind_at = deadline.at - lead_time
         subject, message = build_reminder_message(workspace, opportunity, deadline)
         payload_hash = reminder_payload_hash(
             profile_id=profile_id, workspace_id=workspace.id,
             opportunity_id=opportunity.id, deadline_id=deadline.id,
             deadline_at=deadline.at, subject=subject, message=message,
-            remind_at=remind_at,
+            remind_at=remind_at, source_snapshot_id=opportunity.source.id,
         )
         key = reminder_idempotency_key(workspace.id, deadline.id, payload_hash)
         existing = self.reminders.get_by_idempotency_key(key)
@@ -149,6 +150,7 @@ class ReminderService:
             opportunity_id=opportunity.id,
             deadline_id=deadline.id,
             deadline_label=deadline.label,
+            source_snapshot_id=opportunity.source.id,
             deadline_at=deadline.at,
             subject=subject,
             message=message,
@@ -180,6 +182,8 @@ class ReminderService:
         if automatic_delivery and not approved:
             raise ReminderError("Only an approved reminder can be scheduled for delivery.")
         proposal = self._owned(profile_id, proposal_id)
+        if self.stale_reason(proposal):
+            raise ReminderError("This reminder is outdated. Prepare and review a fresh proposal.")
         if proposal.status != ReminderStatus.PROPOSED:
             raise ReminderError("Only a proposed reminder can be reviewed.")
         if proposal.deadline_at <= now:
@@ -223,6 +227,7 @@ class ReminderService:
             if (
                 proposal.status in {ReminderStatus.PROPOSED, ReminderStatus.APPROVED}
                 and proposal.delivered_at is None
+                and not proposal.delivery_claimed
                 and proposal.deadline_at <= now
             ):
                 updated = ReminderProposal.model_validate({
@@ -240,6 +245,7 @@ class ReminderService:
         workspace = self.workspaces.get(workspace_id)
         if workspace is None or workspace.profile_id != profile_id:
             raise ReminderError("The application workspace is unavailable.")
+        self.invalidate_stale(profile_id, workspace_id, now=now)
         self.expire(profile_id, now=now)
         return self.reminders.list_for_workspace(workspace_id)
 
@@ -253,6 +259,8 @@ class ReminderService:
             raise ReminderError("Only an approved reminder can be delivered.")
         if proposal.delivered_at is not None:
             return proposal
+        if proposal.delivery_attempts >= 2:
+            raise ReminderError("The initial delivery and one manual retry have already been used.")
         safe_error = None
         if not delivered:
             safe_error = " ".join((error or "Delivery failed safely.").split())[:500]
@@ -264,6 +272,7 @@ class ReminderService:
             "delivered_at": now if delivered else None,
             "delivery_error": safe_error,
             "automatic_delivery": False,
+            "delivery_claimed": False,
         })
         self.reminders.save(updated)
         self.activity.save(ActivityEvent(
@@ -273,7 +282,7 @@ class ReminderService:
                 ActivityKind.REMINDER_DELIVERED if delivered
                 else ActivityKind.REMINDER_DELIVERY_FAILED
             ),
-            title="Reminder delivered to n8n" if delivered else "Reminder delivery failed",
+            title="Reminder accepted by n8n" if delivered else "Reminder delivery failed",
             description=(
                 f"{updated.subject}\n"
                 + (
@@ -285,6 +294,45 @@ class ReminderService:
             occurred_at=now,
         ))
         return updated
+
+    def stale_reason(self, proposal: ReminderProposal) -> str | None:
+        workspace = self.workspaces.get(proposal.workspace_id)
+        opportunity = self.opportunities.get(proposal.opportunity_id)
+        if workspace is None or opportunity is None:
+            return "The application or opportunity is unavailable."
+        if opportunity.source.kind == "email" and opportunity.verified_official_source is None:
+            return "This email listing needs official-source verification."
+        if workspace.snapshot_id != opportunity.source.id or (
+            proposal.source_snapshot_id is not None and proposal.source_snapshot_id != opportunity.source.id
+        ):
+            return "The official source changed. Review the updated application and prepare a new reminder."
+        deadline = opportunity.primary_deadline
+        if deadline is None or deadline.id != proposal.deadline_id or deadline.at != proposal.deadline_at:
+            return "The reviewed primary deadline changed."
+        subject, message = build_reminder_message(workspace, opportunity, deadline)
+        if (subject, message) != (proposal.subject, proposal.message):
+            return "The application checklist or reminder content changed."
+        return None
+
+    def invalidate_stale(self, profile_id: str, workspace_id: str, *, now: datetime) -> None:
+        for proposal in self.reminders.list_for_workspace(workspace_id):
+            if (
+                proposal.profile_id != profile_id or proposal.delivered_at is not None
+                or proposal.delivery_claimed
+                or proposal.status not in {ReminderStatus.PROPOSED, ReminderStatus.APPROVED}
+            ):
+                continue
+            reason = self.stale_reason(proposal)
+            if reason is None:
+                continue
+            self.reminders.save(ReminderProposal.model_validate({
+                **proposal.model_dump(), "status": ReminderStatus.EXPIRED,
+                "automatic_delivery": False, "invalidation_reason": reason,
+            }))
+            self.activity.save(ActivityEvent(
+                id=str(uuid4()), profile_id=profile_id, kind=ActivityKind.REMINDER_DENIED,
+                title="Outdated reminder invalidated", description=reason, occurred_at=now,
+            ))
 
     def _owned(self, profile_id: str, proposal_id: str) -> ReminderProposal:
         proposal = self.reminders.get(proposal_id)

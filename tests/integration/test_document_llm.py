@@ -123,10 +123,8 @@ class DocumentLLMTests(unittest.TestCase):
         assert bundle.preferences is not None
         self.assertEqual(bundle.preferences.work_mode, WorkModePreference.REMOTE)
         self.assertEqual(bundle.preferences.max_hours_per_week, 20)
-        self.assertEqual(
-            bundle.preferences.priority_categories,
-            (OpportunityType.INTERNSHIP, OpportunityType.HACKATHON),
-        )
+        # Mentioning categories does not establish a confirmed priority order.
+        self.assertEqual(bundle.preferences.priority_categories, ())
 
     def test_falls_back_safely_when_key_missing_or_sdk_errors(self) -> None:
         docs = self.sample_docs()

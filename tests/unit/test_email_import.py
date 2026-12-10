@@ -1,5 +1,7 @@
 """Email parsing, literal evidence and reviewed-import duplicate prevention."""
 
+from tests.support_verification import verified_email_source
+
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -169,11 +171,13 @@ class EmailImportServiceTests(unittest.TestCase):
             first = service.import_email(
                 self.fixture.profile.id, source, decision,
                 as_of=self.as_of, now=self.as_of,
-            )
+            verified_source=verified_email_source(source),
+                    )
             second = service.import_email(
                 self.fixture.profile.id, source, decision,
                 as_of=self.as_of, now=self.as_of + timedelta(minutes=1),
-            )
+            verified_source=verified_email_source(source),
+                     )
             self.assertTrue(first.created)
             self.assertTrue(first.changed)
             self.assertFalse(second.created)
@@ -208,11 +212,13 @@ class EmailImportServiceTests(unittest.TestCase):
             first = service.import_email(
                 self.fixture.profile.id, source, decision,
                 as_of=self.as_of, now=self.as_of,
-            )
+            verified_source=verified_email_source(source),
+                    )
             update = service.import_email(
                 self.fixture.profile.id, newer, self.decision(newer),
                 as_of=self.as_of, now=self.as_of + timedelta(hours=1),
-            )
+            verified_source=verified_email_source(newer),
+                     )
             self.assertFalse(update.created)
             self.assertTrue(update.changed)
             repository = SQLiteOpportunityRepository(connection)
@@ -241,11 +247,13 @@ class EmailImportServiceTests(unittest.TestCase):
             service.import_email(
                 self.fixture.profile.id, source, self.decision(source),
                 as_of=self.as_of, now=self.as_of,
+            verified_source=verified_email_source(source),
             )
             with self.assertRaisesRegex(EmailImportError, "newer or equally recent"):
                 service.import_email(
                     self.fixture.profile.id, older, self.decision(older),
                     as_of=self.as_of, now=self.as_of + timedelta(minutes=1),
+                verified_source=verified_email_source(older),
                 )
 
     def test_official_page_url_collision_is_rejected(self) -> None:
@@ -266,6 +274,7 @@ class EmailImportServiceTests(unittest.TestCase):
                 self.service(connection).import_email(
                     self.fixture.profile.id, source, self.decision(source),
                     as_of=self.as_of, now=self.as_of,
+                verified_source=verified_email_source(source),
                 )
 
     def test_unconfirmed_or_unsupported_review_is_rejected(self) -> None:
@@ -273,20 +282,24 @@ class EmailImportServiceTests(unittest.TestCase):
         with self.assertRaisesRegex(EmailImportError, "confirm"):
             reviewed_email_opportunity(
                 source, self.decision(source, confirmed=False), now=self.as_of,
+            verified_source=verified_email_source(source),
             )
         with self.assertRaisesRegex(EmailImportError, "not supported"):
             reviewed_email_opportunity(
                 source, self.decision(source, requirement_quotes=("Applicants must be 30.",)),
                 now=self.as_of,
+            verified_source=verified_email_source(source),
             )
 
     def test_imported_listing_has_email_provenance_without_a_claimed_source_review(self) -> None:
         source = parse_eml(example_eml(), file_name="scholarship.eml")
         opportunity = reviewed_email_opportunity(
             source, self.decision(source), now=self.as_of,
-        )
+        verified_source=verified_email_source(source),
+                      )
         self.assertEqual(opportunity.source.kind.value, "email")
         self.assertIsNone(opportunity.source_review)
-        self.assertIn("verify", (opportunity.import_note or "").lower())
+        self.assertIsNotNone(opportunity.verified_official_source)
+        self.assertIn("checked", (opportunity.import_note or "").lower())
         self.assertTrue(opportunity.primary_deadline)
         self.assertIn("Example Foundation scholarship", opportunity.source.text)

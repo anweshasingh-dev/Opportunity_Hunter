@@ -1,6 +1,7 @@
 """Composition boundary: UI calls this facade, never SQL or repository implementations."""
 
 import os
+from uuid import uuid4
 from dataclasses import dataclass
 from typing import ClassVar
 from datetime import datetime, timedelta, timezone
@@ -121,7 +122,7 @@ class Workspace:
 
 
 class WebStore:
-    schema_version: ClassVar[int] = 9
+    schema_version: ClassVar[int] = 10
 
     def __init__(self, settings: WebSettings) -> None:
         self.settings = settings
@@ -141,8 +142,20 @@ class WebStore:
             SQLiteActivityRepository(connection), SQLitePreferenceRepository(connection),
         )
 
+    def _synchronize_applications(self, connection, *, as_of: datetime) -> None:
+        service = ApplicationService(
+            SQLiteProfileRepository(connection), SQLiteOpportunityRepository(connection),
+            SQLiteSavedMatchRepository(connection), SQLiteApplicationWorkspaceRepository(connection),
+            SQLiteActivityRepository(connection),
+        )
+        now = datetime.now(timezone.utc)
+        for workspace in SQLiteApplicationWorkspaceRepository(connection).list(DEMO_PROFILE_ID):
+            service.synchronize(DEMO_PROFILE_ID, workspace.id, as_of=as_of, now=now)
+            self._reminders(connection).invalidate_stale(DEMO_PROFILE_ID, workspace.id, now=now)
+
     def load(self, *, as_of: datetime) -> Workspace:
         with self.database.transaction() as connection:
+            self._synchronize_applications(connection, as_of=as_of)
             catalog = self._catalog(connection)
             run_repository = SQLiteAgentRunRepository(connection)
             runs = run_repository.list(DEMO_PROFILE_ID)
@@ -204,6 +217,7 @@ class WebStore:
                 SQLiteDiscoveryRepository(connection).mark_imported(
                     preview.source.url, preview.source.content_hash,
                 )
+                self._synchronize_applications(connection, as_of=as_of)
                 return result
         except (DuplicateOpportunityError, SnapshotConflictError):
             raise ImportReviewError(
@@ -231,10 +245,12 @@ class WebStore:
 
     def applications(self) -> tuple[ApplicationWorkspace, ...]:
         with self.database.transaction() as connection:
+            self._synchronize_applications(connection, as_of=datetime.now(timezone.utc))
             return SQLiteApplicationWorkspaceRepository(connection).list(DEMO_PROFILE_ID)
 
     def application(self, workspace_id: str) -> ApplicationWorkspace | None:
         with self.database.transaction() as connection:
+            self._synchronize_applications(connection, as_of=datetime.now(timezone.utc))
             workspace = SQLiteApplicationWorkspaceRepository(connection).get(workspace_id)
             return workspace if workspace and workspace.profile_id == DEMO_PROFILE_ID else None
 
@@ -242,7 +258,7 @@ class WebStore:
         self, workspace_id: str, states: dict[str, ChecklistItemState], *, as_of: datetime,
     ) -> ApplicationWorkspace:
         with self.database.transaction() as connection:
-            return ApplicationService(
+            updated = ApplicationService(
                 SQLiteProfileRepository(connection),
                 SQLiteOpportunityRepository(connection),
                 SQLiteSavedMatchRepository(connection),
@@ -252,6 +268,10 @@ class WebStore:
                 DEMO_PROFILE_ID, workspace_id, states, as_of=as_of,
                 now=datetime.now(timezone.utc),
             )
+            self._reminders(connection).invalidate_stale(
+                DEMO_PROFILE_ID, workspace_id, now=datetime.now(timezone.utc),
+            )
+            return updated
 
     @staticmethod
     def _drafting(connection) -> DraftingService:
@@ -368,6 +388,42 @@ class WebStore:
                 DEMO_PROFILE_ID, proposal_id, approved=False, now=now,
             )
 
+    def recover_reminder_claim(
+        self, proposal_id: str, *, now: datetime, reviewed_not_accepted: bool,
+    ) -> ReminderProposal:
+        """Release an interrupted sender only after explicit review; consume its uncertain attempt."""
+        if not reviewed_not_accepted:
+            raise ReminderError("Confirm the sender stopped and n8n did not accept this payload before recovery.")
+        with self.database.transaction() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            repository = SQLiteReminderRepository(connection)
+            proposal = repository.get(proposal_id)
+            if (
+                proposal is None or proposal.profile_id != DEMO_PROFILE_ID
+                or not proposal.delivery_claimed or proposal.status != ReminderStatus.APPROVED
+                or proposal.delivered_at is not None
+            ):
+                raise ReminderError("There is no interrupted approved delivery claim to recover.")
+            reason = self._reminders(connection).stale_reason(proposal)
+            if proposal.deadline_at <= now:
+                reason = "The deadline passed before recovery."
+            recovered = ReminderProposal.model_validate({
+                **proposal.model_dump(), "delivery_claimed": False, "automatic_delivery": False,
+                "delivery_requested": True, "delivery_attempts": proposal.delivery_attempts + 1,
+                "delivery_attempted_at": now,
+                "delivery_error": "Interrupted sender reviewed: n8n did not accept the payload.",
+                "status": ReminderStatus.EXPIRED if reason else ReminderStatus.APPROVED,
+                "invalidation_reason": reason,
+            })
+            repository.save(recovered)
+            SQLiteActivityRepository(connection).save(ActivityEvent(
+                id=str(uuid4()), profile_id=DEMO_PROFILE_ID,
+                kind=ActivityKind.REMINDER_DELIVERY_FAILED, title="Interrupted reminder delivery recovered",
+                description="The sender was stopped and its n8n execution checked. The uncertain attempt was counted.",
+                occurred_at=now,
+            ))
+            return recovered
+
     def retry_reminder_delivery(
         self, proposal_id: str, *, now: datetime,
     ) -> ReminderDeliveryResult:
@@ -384,7 +440,21 @@ class WebStore:
     def _deliver_reminder(
         self, proposal: ReminderProposal, *, now: datetime,
     ) -> ReminderDeliveryResult:
-        # The network call happens outside every database transaction.
+        # Commit the atomic claim before the network call; all send paths share the lease.
+        with self.database.transaction() as connection:
+            service = self._reminders(connection)
+            service.invalidate_stale(DEMO_PROFILE_ID, proposal.workspace_id, now=now)
+            current = SQLiteReminderRepository(connection).get(proposal.id)
+            claimed = (
+                SQLiteReminderRepository(connection).claim_delivery(proposal.id, now=now)
+                if current is not None and service.stale_reason(current) is None else None
+            )
+        if claimed is None:
+            raise ReminderError(
+                "Delivery is unavailable: the reminder is outdated, expired, already claimed, "
+                "or its initial attempt and one retry have been used."
+            )
+        proposal = claimed
         try:
             settings = N8NSettings.from_environment()
             N8NWebhookSender(settings).send(
@@ -561,10 +631,21 @@ class WebStore:
     def propose_email_opportunity(source: EmailSource) -> EmailOpportunityDraft:
         return propose_email_opportunity(source)
 
+    @staticmethod
+    def verify_email_source(source: EmailSource, url: str):
+        from opportunity_hunter.domain.models.document import quote_supported
+        from opportunity_hunter.infrastructure.public_source import OfficialPageReader
+
+        if not quote_supported(url, source.evidence_text) or not source_allowed(url):
+            raise EmailImportError("Choose an email link within the approved official source scopes.")
+        return OfficialPageReader().fetch_url(url)
+
     def import_email(
         self, source: EmailSource, decision: EmailImportDecision, *,
-        as_of: datetime, now: datetime,
+        as_of: datetime, now: datetime, verified_source=None,
     ) -> EmailImportResult:
+        if verified_source is None or not source_allowed(verified_source.url):
+            raise EmailImportError("Fetch and review an approved official source before importing.")
         try:
             with self.database.transaction() as connection:
                 connection.execute("BEGIN IMMEDIATE")
@@ -574,7 +655,7 @@ class WebStore:
                     SQLiteEvaluationRepository(connection),
                     SQLiteActivityRepository(connection),
                 ).import_email(
-                    DEMO_PROFILE_ID, source, decision, as_of=as_of, now=now,
+                    DEMO_PROFILE_ID, source, decision, as_of=as_of, now=now, verified_source=verified_source,
                 )
         except (DuplicateOpportunityError, SnapshotConflictError):
             raise EmailImportError(
