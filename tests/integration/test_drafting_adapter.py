@@ -1,6 +1,8 @@
 """Gemini drafting-selection adapter contracts, without network access."""
 
 import unittest
+import json
+from opportunity_hunter.application.privacy import ModelConsent
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -44,6 +46,13 @@ def drafting_request() -> DraftRequest:
     )
 
 
+def generate_with_consent(adapter, request):
+    consent = ModelConsent.grant(profile_id=request.profile_id, provider=adapter.settings.provider,
+        model=adapter.settings.model, purpose="application_draft",
+        payload=json.dumps(request.model_dump(mode="json"), ensure_ascii=False))
+    return adapter.generate(request, consent=consent)
+
+
 class GeminiDraftingAdapterTests(unittest.TestCase):
     @staticmethod
     def settings(**changes) -> LLMSettings:
@@ -61,7 +70,7 @@ class GeminiDraftingAdapterTests(unittest.TestCase):
         with patch(CLIENT) as factory:
             client = factory.return_value.__enter__.return_value
             client.models.generate_content.return_value = self.response()
-            result = GeminiDraftingAdapter(self.settings()).generate(drafting_request())
+            result = generate_with_consent(GeminiDraftingAdapter(self.settings()), drafting_request())
             arguments = client.models.generate_content.call_args.kwargs
             config = arguments["config"]
             self.assertEqual(config.response_mime_type, "application/json")
@@ -76,9 +85,7 @@ class GeminiDraftingAdapterTests(unittest.TestCase):
             with self.assertRaises(DraftingError):
                 GeminiDraftingAdapter(LLMSettings())
             with self.assertRaises(DraftingError):
-                GeminiDraftingAdapter(self.settings(max_input_bytes=1000)).generate(
-                    drafting_request()
-                )
+                generate_with_consent(GeminiDraftingAdapter(self.settings(max_input_bytes=1000)), drafting_request())
             factory.assert_not_called()
 
     def test_incomplete_and_malformed_outputs_are_rejected(self) -> None:
@@ -94,4 +101,4 @@ class GeminiDraftingAdapterTests(unittest.TestCase):
             with self.subTest(response=response), patch(CLIENT) as factory:
                 factory.return_value.__enter__.return_value.models.generate_content.return_value = response
                 with self.assertRaises(DraftingError):
-                    GeminiDraftingAdapter(self.settings()).generate(drafting_request())
+                    generate_with_consent(GeminiDraftingAdapter(self.settings()), drafting_request())

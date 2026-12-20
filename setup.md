@@ -1,5 +1,7 @@
 # Setup
 
+> Account privacy update: the web app defaults to OIDC sign-in. Configure .streamlit/secrets.toml using [the example](.streamlit/secrets.example.toml). Each signed-in account has its own database and an empty initial profile; the old shared web_demo.db is never attached to a new account. For offline synthetic use, explicitly select demo mode as below. Document parsing is local by default; Gemini and AI drafting require preview and consent. See [account privacy and storage](docs/account-privacy.md) for storage paths, legacy data, consent, demo-session persistence and reminder delivery limits.
+
 The offline web interface runs locally with synthetic data and requires no API key. Find opportunities adds bounded live discovery and a persistent review queue; Live sources offers manual extraction from approved seed pages. Documents, Preferences and Email import add reviewed local ingestion; Applications adds a downloadable `.ics` file and approval-gated reminders with optional signed n8n delivery. The verified demo n8n workflow can create a Google Calendar event and send the reviewed message through Gmail using demo-only credentials. Direct Google OAuth and mailbox access inside the application are not implemented.
 
 ## Local prerequisites
@@ -16,10 +18,11 @@ Run these commands from the project root in PowerShell:
 
 ~~~powershell
 uv sync --locked
+$env:OPPORTUNITY_HUNTER_AUTH_MODE = "demo" # Synthetic, isolated browser session
 uv run streamlit run streamlit_app.py
 ~~~
 
-Open the URL shown in the terminal. Discover, Profile, Documents, Preferences, Email import, Saved, Applications and Activity use a local demo database at data/web_demo.db.
+Open the URL shown in the terminal. Discover, Profile, Documents, Preferences, Email import, Saved, Applications and Activity use an isolated account database beneath data/web_demo_accounts (see account privacy documentation).
 
 For the CLI and tests:
 
@@ -32,7 +35,7 @@ uv creates .venv and installs the project plus the versions in uv.lock. No activ
 
 Core web storage configuration comes from process environment variables. The separate Live sources feature reads LLM settings from .env:
 
-- OPPORTUNITY_HUNTER_DB: optional SQLite path; defaults to data/web_demo.db.
+- OPPORTUNITY_HUNTER_DB: base storage path; defaults to data/web_demo.db. The web app derives separate account databases under data/web_demo_accounts and never opens that legacy file.
 - OPPORTUNITY_HUNTER_FIXTURES: optional fixture directory; defaults to fixtures.
 - The sidebar scenario date defaults to 28 Nov 2026; all checks use 20:30 IST on that date.
 - The CLI continues to use its own database at data/opportunity_hunter.db.
@@ -87,6 +90,8 @@ Preferences parses narrow special-note phrasing (category priority, remote/onsit
 Email import accepts one pasted message or one `.eml` file up to 5 MB. Attachments are ignored. The app proposes quote-backed fields. Before import, use Fetch official source for review, resolve conflicting claims, select the category and confirm the official requirements. Only approved official host/path scopes can be fetched; unsupported links remain leads. The checked page is retained with the email provenance. The linked official page is the duplicate identity; re-importing the same review is idempotent. No mailbox is connected to the import flow. The separate n8n reminder workflow can send an approved message from a demo Gmail account; direct Gmail mailbox OAuth remains future work. See [docs/google-oauth.md](docs/google-oauth.md).
 
 ## Calendar files and stored reminders
+
+External delivery below is a legacy demo-only integration. Account workspaces disable it because the receiver has a fixed demo destination. Local approval and .ics downloads remain available.
 
 Applications offers a downloadable `.ics` file for a reviewed fixed primary deadline. It is download-only and does not create an event in Google Calendar. The stable UID is derived from the opportunity and deadline; rolling or unknown deadlines are rejected.
 

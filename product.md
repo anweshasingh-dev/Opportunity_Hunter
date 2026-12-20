@@ -94,7 +94,7 @@ Students, researchers and professionals miss internships, jobs, research confere
 - Automatic email sending.
 - Automatic calendar writes without approval.
 - Crawling arbitrary sites or bypassing access controls.
-- Real user authentication or multi-tenant accounts.
+- Organization/team accounts and role administration; personal OIDC accounts are now covered in section 18.
 - Payments or subscriptions.
 - Native mobile applications.
 - Social networking or community features.
@@ -383,3 +383,21 @@ Product requirements:
 
 The detailed product, n8n and security plan is in
 `docs/email-candidate-collector.md`.
+
+## 18. Account isolation and explicit AI sharing
+
+Personal OIDC sign-in and per-account storage are now in scope. Authenticate
+before opening a database; derive identity from verified issuer/subject claims.
+Each account starts with an empty profile and cannot access another account's
+profile, imports, email text, preferences, queue, saved records, drafts or reminders.
+Anonymous synthetic demo sessions must also be isolated. Never assign legacy
+shared data to a newly signed-in user automatically.
+
+Document text processing defaults to local. Private Gemini requests require a
+preview, editable redaction, explicit account/payload/provider/model/purpose-bound
+consent, and a metadata-only receipt. Changed requests require fresh approval.
+Local reminder approval and calendar downloads remain available; the fixed-recipient
+demo n8n workflow must not send account data.
+
+Acceptance: two account sessions cannot read or modify each other's data;
+unapproved private model requests fail before a provider client is created.

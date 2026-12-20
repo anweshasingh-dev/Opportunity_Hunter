@@ -2,6 +2,7 @@
 
 import tempfile
 import unittest
+from tests.support_identity import TEST_ACCOUNT
 from pathlib import Path
 from unittest.mock import patch
 
@@ -17,6 +18,9 @@ from tests.support_discovery import fake_coordinator
 
 class FindOpportunitiesTests(unittest.TestCase):
     def setUp(self):
+        identity = patch("opportunity_hunter.presentation.auth.require_identity", return_value=TEST_ACCOUNT)
+        identity.start()
+        self.addCleanup(identity.stop)
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         self.db = Path(self.directory.name)/"find.db"
@@ -43,7 +47,7 @@ class FindOpportunitiesTests(unittest.TestCase):
         self.app.button(key="live_find_run").click().run()
         self.assertFalse(self.app.exception)
         self.factory.assert_called_once()
-        store = WebStore(WebSettings(self.db,FIXTURE_PATH))
+        store = WebStore(WebSettings(self.db,FIXTURE_PATH), account=TEST_ACCOUNT)
         self.assertEqual(len(store.discovery_candidates()),2)
         fresh = AppTest.from_file(PROJECT_ROOT/"streamlit_app.py",default_timeout=15).run()
         self.assertEqual(sum(int(metric.value) for metric in fresh.metric[:4]), 24)
@@ -59,7 +63,7 @@ class FindOpportunitiesTests(unittest.TestCase):
 
     def test_candidate_review_import_and_repeat_run_do_not_create_duplicates(self):
         self.app.button(key="live_find_run").click().run()
-        store = WebStore(WebSettings(self.db,FIXTURE_PATH))
+        store = WebStore(WebSettings(self.db,FIXTURE_PATH), account=TEST_ACCOUNT)
         candidate = store.discovery_candidates()[0]
         suffix = review_key(candidate.preview)
         self.app.checkbox(key=f"import_confirm_{suffix}").check().run()
@@ -86,7 +90,7 @@ class FindOpportunitiesTests(unittest.TestCase):
 
     def test_dismissal_updates_queue_without_import_or_another_run(self):
         self.app.button(key="live_find_run").click().run()
-        store = WebStore(WebSettings(self.db,FIXTURE_PATH))
+        store = WebStore(WebSettings(self.db,FIXTURE_PATH), account=TEST_ACCOUNT)
         candidate = store.discovery_candidates()[0]
         self.app.button(key=f"dismiss_{candidate.id}").click().run()
         self.assertFalse(self.app.exception)
@@ -101,7 +105,7 @@ class FindOpportunitiesTests(unittest.TestCase):
         self.app.switch_page("app_pages/find_opportunities.py").run()
         self.app.selectbox(key="live_find_pages").select(1).run()
         self.app.button(key="live_find_run").click().run()
-        store = WebStore(WebSettings(self.db, FIXTURE_PATH))
+        store = WebStore(WebSettings(self.db, FIXTURE_PATH), account=TEST_ACCOUNT)
         candidate = store.discovery_candidates()[0]
         suffix = review_key(candidate.preview)
         self.app.checkbox(key=f"import_confirm_{suffix}").check().run()

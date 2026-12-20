@@ -554,6 +554,7 @@ drafts = store.application_drafts(workspace.id)
 latest_draft = drafts[0] if drafts else None
 
 if latest_draft is None:
+    draft_consent = None
     with st.container(border=True, key="application_draft_empty"):
         st.markdown("#### Start from what you already know")
         st.caption(
@@ -571,10 +572,29 @@ if latest_draft is None:
             )
             st.caption("Fast, private, and based only on your confirmed facts.")
         with create_columns[1]:
+            from opportunity_hunter.application.privacy import ModelConsent, payload_digest
+            from opportunity_hunter.infrastructure.config import LLMSettings
+            draft_settings, draft_payload, draft_approved = LLMSettings(), "", False
+            draft_revision = st.session_state.get("_draft_consent_revision", 0)
+            try:
+                draft_settings, draft_payload = store.draft_model_preview(workspace.id, as_of=as_of)
+            except ValueError:
+                st.info("AI settings are unavailable. You can still create a local draft.")
+            else:
+                with st.expander("Review profile facts shared with Gemini"):
+                    st.caption(f"Provider: {draft_settings.provider} · Model: {draft_settings.model}")
+                    st.code(draft_payload, language="json")
+                    st.markdown("[Google API data terms](https://ai.google.dev/gemini-api/terms)")
+                draft_approved = st.checkbox(
+                    "I consent to sharing these facts with Gemini to choose draft citations.",
+                    key="draft_ai_consent_" + payload_digest(
+                        draft_payload + draft_settings.model + draft_settings.provider + str(draft_revision)),
+                )
             create_model = st.button(
                 "Get AI help choosing facts",
                 icon=":material/auto_awesome:",
                 key="application_create_model_draft",
+                disabled=not draft_approved or not draft_settings.key_configured,
                 width="stretch",
                 help=(
                     "Gemini suggests which confirmed profile details to include. "
@@ -583,9 +603,13 @@ if latest_draft is None:
             )
             st.caption("Uses AI to select relevant facts; you still review every claim.")
     if create_local or create_model:
+        if create_model and draft_approved is True:
+            st.session_state["_draft_consent_revision"] = draft_revision + 1
+            draft_consent = ModelConsent.grant(profile_id=store.profile_id, provider=draft_settings.provider,
+                model=draft_settings.model, purpose="application_draft", payload=draft_payload)
         try:
             store.generate_application_draft(
-                workspace.id, as_of=as_of, use_model=create_model,
+                workspace.id, as_of=as_of, use_model=create_model, consent=draft_consent,
             )
         except (LookupError, ValueError, DraftingError) as error:
             st.error(str(error))

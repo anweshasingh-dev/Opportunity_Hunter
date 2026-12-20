@@ -9,6 +9,7 @@ from opportunity_hunter.domain.models.common import DomainModel, Identifier, Non
 
 
 class ActivityKind(StrEnum):
+    AI_SHARING_APPROVED = "ai_sharing_approved"
     PROFILE_UPDATED = "profile_updated"
     MATCH_SAVED = "match_saved"
     MATCH_REMOVED = "match_removed"

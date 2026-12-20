@@ -1,6 +1,7 @@
 """Contract tests for Gemini-assisted document profile & preference extraction."""
 
 import json
+from opportunity_hunter.application.privacy import ModelConsent
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -106,7 +107,11 @@ class DocumentLLMTests(unittest.TestCase):
         with patch(CLIENT) as factory:
             client = factory.return_value.__enter__.return_value
             client.models.generate_content.return_value = response
-            bundle = GeminiDocumentProfiler(self.settings()).extract(self.sample_docs())
+            profiler = GeminiDocumentProfiler(self.settings())
+            docs = self.sample_docs()
+            consent = ModelConsent.grant(profile_id="student-demo", provider=profiler.settings.provider,
+                model=profiler.settings.model, purpose="document_profile", payload=profiler._build_payload(docs)[0])
+            bundle = profiler.extract(docs, consent=consent)
             config = client.models.generate_content.call_args.kwargs["config"]
             self.assertEqual(config.response_mime_type, "application/json")
             self.assertTrue(config.automatic_function_calling.disable)
@@ -138,7 +143,10 @@ class DocumentLLMTests(unittest.TestCase):
             factory.return_value.__enter__.return_value.models.generate_content.side_effect = (
                 errors.ClientError(429, {"error": {"message": "doc-test-key-never-print", "status": "RESOURCE_EXHAUSTED"}})
             )
-            fallback = propose_document_bundle(docs, settings=self.settings())
+            profiler = GeminiDocumentProfiler(self.settings())
+            consent = ModelConsent.grant(profile_id="student-demo", provider=profiler.settings.provider,
+                model=profiler.settings.model, purpose="document_profile", payload=profiler._build_payload(docs)[0])
+            fallback = propose_document_bundle(docs, settings=self.settings(), use_model=True, consent=consent)
             self.assertEqual(fallback.engine, "Local deterministic parser")
             self.assertFalse(any("doc-test-key-never-print" in note for note in fallback.notes))
             self.assertTrue(any("Local parser used instead" in note for note in fallback.notes))

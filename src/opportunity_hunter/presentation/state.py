@@ -13,6 +13,7 @@ if TYPE_CHECKING:
 
 
 def initialize() -> WebStore:
+    store = current_store()
     defaults = {
         "scenario_date": date(2026, 11, 28),
         "selected_opportunity": None,
@@ -24,7 +25,6 @@ def initialize() -> WebStore:
     }
     for key, value in defaults.items():
         st.session_state.setdefault(key, value)
-    store = current_store()
     settings = store.settings
     identity = (str(settings.database_path.resolve()), str(settings.fixture_path.resolve()), store.schema_version)
     if st.session_state.get("initialized_store") != identity:
@@ -37,7 +37,10 @@ def current_store() -> WebStore:
     # Resolve at call time so a backend reload cannot leave an old class alias here.
     from opportunity_hunter.infrastructure.web_store import WebSettings, WebStore
 
-    return WebStore(WebSettings.from_environment())
+    from opportunity_hunter.presentation.auth import bind_identity, require_identity
+    identity = require_identity()
+    bind_identity(identity)
+    return WebStore(WebSettings.from_environment(), account=identity)
 
 
 def scenario_time() -> datetime:

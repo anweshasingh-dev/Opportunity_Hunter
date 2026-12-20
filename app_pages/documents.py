@@ -49,8 +49,8 @@ with st.expander("How document import works"):
     st.markdown(
         "- Files are read in memory and never stored; only confirmed values and short quotes are saved.\n"
         "- Text-based PDFs, DOCX, TXT, and Markdown work directly. Scanned images require Tesseract OCR.\n"
-        "- When a Gemini API key is configured, AI extracts structured fields and preferences, then every "
-        "fact is checked against a verbatim quote from your document. Otherwise, a local parser runs."
+        "- Local processing is the default. Gemini is optional and requires a separate text preview and sharing approval.\n"
+        "- Original files stay in memory. Only confirmed profile values and supporting quotes are saved."
     )
 
 receipt = st.session_state.get("document_saved_receipt")
@@ -74,7 +74,27 @@ uploaded_files = st.file_uploader(
     help="You can upload one or more files together. Original files are never stored.",
 )
 
-if uploaded_files:
+processing_mode = st.radio(
+    "Processing method", ["Local processing", "Gemini"], key="document_processing_mode",
+    help="Local processing keeps text on this server. Gemini requires a separate sharing approval.",
+)
+
+def accept_bundle(bundle):
+    st.session_state["document_bundle"] = bundle
+    for key in list(st.session_state):
+        if key.startswith(("doc_profile_", "doc_pref_", "document_include_", "document_value_")):
+            st.session_state.pop(key, None)
+    st.session_state.pop("document_confirm", None)
+
+if uploaded_files and processing_mode == "Gemini":
+    from opportunity_hunter.presentation.components.document_sharing import render_document_sharing
+    shared_bundle = render_document_sharing(store, uploaded_files)
+    if shared_bundle is not None:
+        accept_bundle(shared_bundle)
+        st.session_state["flash"] = "Reviewed text processed. Check the supporting quotes before saving."
+        st.rerun()
+
+if uploaded_files and processing_mode == "Local processing":
     names = ", ".join(f"{f.name} ({f.size / 1024:.1f} KB)" for f in uploaded_files)
     st.caption(f"Selected: {names}")
     if st.button("Generate profile & preferences", type="primary", key="document_extract"):

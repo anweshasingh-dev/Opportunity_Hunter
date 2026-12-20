@@ -1,5 +1,7 @@
 # Opportunity Hunter
 
+> Account privacy update: the web app defaults to OIDC sign-in. Configure .streamlit/secrets.toml using [the example](.streamlit/secrets.example.toml). Each signed-in account has its own database and an empty initial profile; the old shared web_demo.db is never attached to a new account. For offline synthetic use, explicitly select demo mode as below. Document parsing is local by default; Gemini and AI drafting require preview and consent. See [account privacy and storage](docs/account-privacy.md) for storage paths, legacy data, consent, demo-session persistence and reminder delivery limits.
+
 Opportunity Hunter is an evidence-backed opportunity discovery and application-planning tool for students, researchers and professionals. It supports internships, jobs, research conferences, learning opportunities, scholarships, hackathons, fellowships, grants and competitions.
 
 > Status: the offline catalog, deterministic eligibility, relevance ranking, four recommendation lanes, bounded live discovery, reviewed import, application checklists, verified-fact drafting, quote-backed document extraction, confirmed preferences, reviewed email import, downloadable calendar files and approval-gated reminders are implemented. An approved reminder can be armed for a chosen lead time; a one-shot worker atomically claims due reminders and delivers each exact payload once to a signed n8n webhook. The verified demo workflow deduplicates the request, creates an event in a demo Google Calendar and sends the reviewed message to a fixed demo Gmail recipient. Direct Google OAuth or mailbox access inside the app and Crustdata enrichment are not implemented; the host must schedule the worker.
@@ -38,6 +40,7 @@ Requires Python 3.12+ and uv. Run from the repository root:
 
 ~~~powershell
 uv sync --locked
+$env:OPPORTUNITY_HUNTER_AUTH_MODE = "demo" # Synthetic, isolated browser session
 uv run streamlit run streamlit_app.py
 ~~~
 
@@ -54,7 +57,7 @@ Open the local URL printed by Streamlit, usually http://localhost:8501.
 - Applications: start from a saved opportunity, review a deterministic evidence/deadline checklist and persist missing, ready or completed states. Download a reviewed `.ics` calendar file, prepare a reminder proposal for the reviewed primary deadline and optionally deliver the approved payload to the signed n8n workflow.
 - Activity: view persisted profile, bookmark, evaluation, email import, calendar and reminder actions, including structured run steps.
 
-The web app uses data/web_demo.db, separate from the CLI demonstration. Profile edits, bookmarks and application workspaces survive a browser refresh and server restart. Browsing previews eligibility without adding history; Record eligibility checks stores a full run.
+The web app uses account-specific databases under data/web_demo_accounts; data/web_demo.db is legacy storage. Signed-in account data survives refreshes and restarts. Anonymous demo data belongs to one session and cannot be reopened from a fresh session. Browsing previews eligibility without adding history; Record eligibility checks stores a full run.
 
 Unsaved profile drafts stay in the current browser session after field changes and page navigation. Save profile is the only action that persists them to SQLite. The sidebar scenario date controls eligibility and deadlines; activity timestamps record actual action times.
 
@@ -113,6 +116,8 @@ Open Email import to paste a message or upload one `.eml` file. The email subjec
 Direct Gmail mailbox OAuth and direct Google Calendar ownership inside the app remain future integrations. Their minimum scopes, Google verification/CASA requirements, token handling, incremental sync and stable calendar IDs are documented in [docs/google-oauth.md](docs/google-oauth.md). The separate n8n demo workflow can send an already-reviewed reminder and create its calendar event, but it never imports mailbox content into Opportunity Hunter.
 
 ## Calendar files and approval-gated reminders
+
+Account workspaces support local reminder approval and calendar downloads. The external-delivery details below describe only the legacy local demo workflow; account delivery is disabled while n8n uses a fixed demo destination.
 
 For a saved application with a reviewed, fixed primary deadline, Applications offers **Download calendar file (.ics)**. The file contains one 30-minute UTC event, a stable UID derived from the opportunity and deadline, `SEQUENCE:0`, the source URL and a verify-at-the-source warning. It is a download only: the app does not create a calendar event. Rolling or unknown deadlines cannot produce a file.
 
@@ -190,7 +195,7 @@ The n8n receiver's duplicate filter was verified before Google actions were enab
 
 ## AI, automation and data disclosure
 
-- **Gemini:** optional schema-constrained extraction from bounded public source text; it receives no applicant profile and cannot persist a listing without review.
+- **Gemini:** public-source extraction sends public text. Optional document/profile-fact processing sends only the previewed request after explicit consent. Saving extracted facts and approving drafts remain separate review steps.
 - **Olostep:** optional bounded search for candidate official URLs; fixture and approved-seed fallbacks remain available.
 - **n8n:** optional external-action workflow after exact human approval; it verifies the signed payload, deduplicates it, then uses demo Google credentials for Calendar and Gmail.
 - **Deterministic Python services:** eligibility, ranking, deadline handling, persistence, approval state and claim validation are not delegated to a model.

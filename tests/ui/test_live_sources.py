@@ -2,6 +2,7 @@
 
 import tempfile
 import unittest
+from tests.support_identity import TEST_ACCOUNT
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -17,6 +18,9 @@ from tests.unit.test_extraction import sample_extraction, sample_source
 
 class LiveSourceUITests(unittest.TestCase):
     def setUp(self) -> None:
+        identity = patch("opportunity_hunter.presentation.auth.require_identity", return_value=TEST_ACCOUNT)
+        identity.start()
+        self.addCleanup(identity.stop)
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         env = patch.dict("os.environ", {"OPPORTUNITY_HUNTER_DB": str(Path(directory.name) / "preview.db")})

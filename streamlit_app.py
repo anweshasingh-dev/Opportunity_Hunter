@@ -27,7 +27,9 @@ with st.sidebar:
             st.title("Opportunity Hunter", anchor=False)
         st.caption("Evidence-backed opportunity discovery.")
     st.divider()
-    st.badge("Demo workspace", color="orange")
+    from opportunity_hunter.presentation.auth import render_account
+    if store.account is not None:
+        render_account(store.account)
     st.date_input(
         "Scenario date", key="scenario_date",
         help="Eligibility and deadlines use 20:30 IST on this date. Activity uses actual action times.",

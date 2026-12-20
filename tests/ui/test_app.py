@@ -2,6 +2,7 @@
 
 import tempfile
 import unittest
+from tests.support_identity import TEST_ACCOUNT
 from pathlib import Path
 from unittest.mock import patch
 
@@ -12,6 +13,9 @@ from tests.support import FIXTURE_PATH, PROJECT_ROOT
 
 class AppTests(unittest.TestCase):
     def setUp(self) -> None:
+        identity = patch("opportunity_hunter.presentation.auth.require_identity", return_value=TEST_ACCOUNT)
+        identity.start()
+        self.addCleanup(identity.stop)
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         environment = patch.dict("os.environ", {
@@ -255,7 +259,7 @@ class AppTests(unittest.TestCase):
         from opportunity_hunter.infrastructure.web_store import WebSettings, WebStore
         from tests.support_imports import import_preview
 
-        store = WebStore(WebSettings.from_environment())
+        store = WebStore(WebSettings.from_environment(), account=TEST_ACCOUNT)
         imported = store.import_preview(
             import_preview(), ImportDecision(confirmed=True, category=OpportunityType.LEARNING),
             as_of=datetime.now(timezone.utc),
@@ -305,7 +309,7 @@ class AppTests(unittest.TestCase):
                 "title": EvidenceValue(value=title, quote=title),
             })),
         )
-        store = WebStore(WebSettings.from_environment())
+        store = WebStore(WebSettings.from_environment(), account=TEST_ACCOUNT)
         imported = store.import_preview(
             preview, ImportDecision(confirmed=True, category=OpportunityType.LEARNING),
             as_of=datetime.now(timezone.utc),

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from opportunity_hunter.application.privacy import ModelConsent, require_consent
 from typing import Any
 
 from google import genai
@@ -159,10 +160,13 @@ class GeminiDocumentProfiler:
                 break
         return json.dumps({"documents": payload_docs}, ensure_ascii=False), truncated
 
-    def extract(self, documents: tuple[DocumentText, ...]) -> DocumentProfileBundle:
+    def extract(self, documents: tuple[DocumentText, ...], *, consent: ModelConsent | None = None,
+                profile_id: str = "student-demo") -> DocumentProfileBundle:
         if not documents:
             raise DocumentExtractionError("Upload at least one readable document first.")
         prompt, truncated = self._build_payload(documents)
+        require_consent(consent, profile_id=profile_id, provider=self.settings.provider,
+                        model=self.settings.model, purpose="document_profile", payload=prompt)
         schema = _GeminiDocumentProfile.model_json_schema()
         input_rate, output_rate = MODEL_RATES[self.settings.model]
         input_bound = len(
@@ -230,10 +234,13 @@ class GeminiDocumentProfiler:
 
 def propose_document_bundle(
     documents: tuple[DocumentText, ...], *, settings: LLMSettings | None = None,
+    use_model: bool = False, consent: ModelConsent | None = None, profile_id: str = "student-demo",
 ) -> DocumentProfileBundle:
-    """Use Gemini with quote verification when configured, else local deterministic parsing."""
+    """Use local parsing by default; Gemini requires approval of this exact request."""
     if not documents:
         raise DocumentExtractionError("Upload at least one readable document first.")
+    if not use_model:
+        return propose_document_bundle_deterministic(documents)
     try:
         resolved = settings or LLMSettings.from_environment()
     except ConfigurationError as error:
@@ -250,7 +257,7 @@ def propose_document_bundle(
         })
 
     try:
-        return GeminiDocumentProfiler(resolved).extract(documents)
+        return GeminiDocumentProfiler(resolved).extract(documents, consent=consent, profile_id=profile_id)
     except DocumentLLMError as error:
         fallback = propose_document_bundle_deterministic(documents)
         return fallback.model_copy(update={

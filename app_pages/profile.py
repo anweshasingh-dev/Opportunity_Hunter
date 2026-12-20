@@ -35,7 +35,8 @@ with st.container(key="profile_header"):
         st.title(profile.display_name, anchor=False)
         st.caption("Edit your facts and verification status. Changes immediately update your matches.")
         with st.container(horizontal=True, vertical_alignment="center"):
-            st.badge(f"Synthetic profile · Version {profile.version}", color="orange")
+            st.badge(f"{'Synthetic profile' if profile.is_synthetic else 'Your profile'} · Version {profile.version}",
+                     color="orange" if profile.is_synthetic else "green")
             with st.popover("Change photo"):
                 preset_cols = st.columns(2, gap="small")
                 for col, (key, (label, path)) in zip(preset_cols, AVATAR_PRESETS.items()):
@@ -46,7 +47,7 @@ with st.container(key="profile_header"):
                             "Selected" if is_selected else label,
                             key=f"avatar_select_{key}",
                             type="primary" if is_selected else "secondary",
-                            use_container_width=True,
+                            width="stretch",
                         ):
                             st.session_state["profile_avatar_choice"] = key
                             st.rerun()

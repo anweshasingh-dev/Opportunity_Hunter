@@ -1,11 +1,15 @@
 """Composition boundary: UI calls this facade, never SQL or repository implementations."""
 
 import os
+import json
 from uuid import uuid4
 from dataclasses import dataclass
 from typing import ClassVar
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+from opportunity_hunter.application.privacy import ModelConsent, ConsentRequiredError, require_consent
+from opportunity_hunter.infrastructure.accounts import AccountIdentity, account_settings
 
 from opportunity_hunter.application.calendar_files import (
     CalendarFile,
@@ -124,15 +128,23 @@ class Workspace:
 class WebStore:
     schema_version: ClassVar[int] = 10
 
-    def __init__(self, settings: WebSettings) -> None:
-        self.settings = settings
-        self.database = Database(settings.database_path)
+    def __init__(self, settings: WebSettings, *, account: AccountIdentity | None = None) -> None:
+        # A signed-in account is bound to its storage here, before any repository is opened.
+        self.account = account
+        self.profile_id = account.profile_id if account else DEMO_PROFILE_ID
+        self.settings = account_settings(settings, account) if account else settings
+        self.database = Database(self.settings.database_path)
 
     def initialize(self) -> None:
         fixtures = FixtureSet.load(self.settings.fixture_path)
         self.database.initialize()
         with self.database.transaction() as connection:
-            fixtures.seed(SQLiteProfileRepository(connection), SQLiteOpportunityRepository(connection))
+            profile = fixtures.profile.model_copy(update={"id": self.profile_id})
+            if self.account is not None and not self.account.is_demo:
+                profile = UserProfile(id=self.profile_id, display_name=self.account.display_name,
+                                      is_synthetic=False)
+            FixtureSet(profile=profile, opportunities=fixtures.opportunities).seed(
+                SQLiteProfileRepository(connection), SQLiteOpportunityRepository(connection))
 
     @staticmethod
     def _catalog(connection) -> CatalogService:
@@ -149,25 +161,25 @@ class WebStore:
             SQLiteActivityRepository(connection),
         )
         now = datetime.now(timezone.utc)
-        for workspace in SQLiteApplicationWorkspaceRepository(connection).list(DEMO_PROFILE_ID):
-            service.synchronize(DEMO_PROFILE_ID, workspace.id, as_of=as_of, now=now)
-            self._reminders(connection).invalidate_stale(DEMO_PROFILE_ID, workspace.id, now=now)
+        for workspace in SQLiteApplicationWorkspaceRepository(connection).list(self.profile_id):
+            service.synchronize(self.profile_id, workspace.id, as_of=as_of, now=now)
+            self._reminders(connection).invalidate_stale(self.profile_id, workspace.id, now=now)
 
     def load(self, *, as_of: datetime) -> Workspace:
         with self.database.transaction() as connection:
             self._synchronize_applications(connection, as_of=as_of)
             catalog = self._catalog(connection)
             run_repository = SQLiteAgentRunRepository(connection)
-            runs = run_repository.list(DEMO_PROFILE_ID)
+            runs = run_repository.list(self.profile_id)
             return Workspace(
-                profile=catalog.profile(DEMO_PROFILE_ID),
-                matches=catalog.browse(DEMO_PROFILE_ID, as_of=as_of),
-                activity=catalog.activity.list(DEMO_PROFILE_ID),
+                profile=catalog.profile(self.profile_id),
+                matches=catalog.browse(self.profile_id, as_of=as_of),
+                activity=catalog.activity.list(self.profile_id),
                 agent_runs=tuple(
                     AgentTrace(run=run, steps=run_repository.list_steps(run.id))
                     for run in runs
                 ),
-                preferences=SQLitePreferenceRepository(connection).get(DEMO_PROFILE_ID),
+                preferences=SQLitePreferenceRepository(connection).get(self.profile_id),
             )
 
     def refresh_catalog(self, *, as_of: datetime) -> AgentTrace:
@@ -179,7 +191,7 @@ class WebStore:
         try:
             with self.database.transaction() as connection:
                 trace = DiscoveryAgent(
-                    profile_id=DEMO_PROFILE_ID,
+                    profile_id=self.profile_id,
                     source=FixtureOpportunitySource(self.settings.fixture_path),
                     profiles=SQLiteProfileRepository(connection),
                     opportunities=SQLiteOpportunityRepository(connection),
@@ -193,7 +205,7 @@ class WebStore:
                 persist_trace(SQLiteAgentRunRepository(connection), failure.trace)
                 SQLiteActivityRepository(connection).save(ActivityEvent(
                     id=failure.trace.run.id,
-                    profile_id=DEMO_PROFILE_ID,
+                    profile_id=self.profile_id,
                     kind=ActivityKind.AGENT_RUN,
                     title="Discovery agent stopped safely",
                     description=failure.trace.run.summary,
@@ -212,7 +224,7 @@ class WebStore:
                     SQLiteEvaluationRepository(connection), SQLiteActivityRepository(connection),
                     approved_urls=frozenset({preview.source.url}) if source_allowed(preview.source.url) else frozenset(),
                 ).import_preview(
-                    DEMO_PROFILE_ID, preview, decision, as_of=as_of, now=datetime.now(timezone.utc),
+                    self.profile_id, preview, decision, as_of=as_of, now=datetime.now(timezone.utc),
                 )
                 SQLiteDiscoveryRepository(connection).mark_imported(
                     preview.source.url, preview.source.content_hash,
@@ -226,7 +238,7 @@ class WebStore:
 
     def set_saved(self, opportunity_id: str, *, saved: bool) -> None:
         with self.database.transaction() as connection:
-            self._catalog(connection).set_saved(DEMO_PROFILE_ID, opportunity_id, saved=saved)
+            self._catalog(connection).set_saved(self.profile_id, opportunity_id, saved=saved)
 
     def start_application(
         self, opportunity_id: str, *, as_of: datetime,
@@ -239,20 +251,20 @@ class WebStore:
                 SQLiteApplicationWorkspaceRepository(connection),
                 SQLiteActivityRepository(connection),
             ).start(
-                DEMO_PROFILE_ID, opportunity_id, as_of=as_of,
+                self.profile_id, opportunity_id, as_of=as_of,
                 now=datetime.now(timezone.utc),
             )
 
     def applications(self) -> tuple[ApplicationWorkspace, ...]:
         with self.database.transaction() as connection:
             self._synchronize_applications(connection, as_of=datetime.now(timezone.utc))
-            return SQLiteApplicationWorkspaceRepository(connection).list(DEMO_PROFILE_ID)
+            return SQLiteApplicationWorkspaceRepository(connection).list(self.profile_id)
 
     def application(self, workspace_id: str) -> ApplicationWorkspace | None:
         with self.database.transaction() as connection:
             self._synchronize_applications(connection, as_of=datetime.now(timezone.utc))
             workspace = SQLiteApplicationWorkspaceRepository(connection).get(workspace_id)
-            return workspace if workspace and workspace.profile_id == DEMO_PROFILE_ID else None
+            return workspace if workspace and workspace.profile_id == self.profile_id else None
 
     def update_application_checklist(
         self, workspace_id: str, states: dict[str, ChecklistItemState], *, as_of: datetime,
@@ -265,11 +277,11 @@ class WebStore:
                 SQLiteApplicationWorkspaceRepository(connection),
                 SQLiteActivityRepository(connection),
             ).update_states(
-                DEMO_PROFILE_ID, workspace_id, states, as_of=as_of,
+                self.profile_id, workspace_id, states, as_of=as_of,
                 now=datetime.now(timezone.utc),
             )
             self._reminders(connection).invalidate_stale(
-                DEMO_PROFILE_ID, workspace_id, now=datetime.now(timezone.utc),
+                self.profile_id, workspace_id, now=datetime.now(timezone.utc),
             )
             return updated
 
@@ -286,31 +298,36 @@ class WebStore:
     def draft_facts(self, workspace_id: str, *, as_of: datetime) -> tuple[DraftFact, ...]:
         with self.database.transaction() as connection:
             return self._drafting(connection).prepare(
-                DEMO_PROFILE_ID, workspace_id, as_of=as_of,
+                self.profile_id, workspace_id, as_of=as_of,
             ).facts
 
     def application_drafts(self, workspace_id: str) -> tuple[ApplicationDraft, ...]:
         with self.database.transaction() as connection:
             workspace = SQLiteApplicationWorkspaceRepository(connection).get(workspace_id)
-            if workspace is None or workspace.profile_id != DEMO_PROFILE_ID:
+            if workspace is None or workspace.profile_id != self.profile_id:
                 return ()
             return SQLiteApplicationDraftRepository(connection).list(workspace_id)
 
     def generate_application_draft(
         self, workspace_id: str, *, as_of: datetime, use_model: bool = False,
+        consent: ModelConsent | None = None,
     ) -> ApplicationDraft:
         # Prepare a minimal immutable request, then close the database before any model call.
         with self.database.transaction() as connection:
             request = self._drafting(connection).prepare(
-                DEMO_PROFILE_ID, workspace_id, as_of=as_of,
+                self.profile_id, workspace_id, as_of=as_of,
             )
         proposal = deterministic_proposal(request)
         if use_model:
+            from opportunity_hunter.infrastructure.config import LLMSettings
+            settings = LLMSettings.from_environment()
+            payload = json.dumps(request.model_dump(mode="json"), ensure_ascii=False)
+            self._record_model_consent(consent, settings=settings, purpose="application_draft", payload=payload)
             try:
                 from opportunity_hunter.infrastructure.config import ConfigurationError, LLMSettings
                 from opportunity_hunter.infrastructure.drafting import GeminiDraftingAdapter
 
-                proposal = GeminiDraftingAdapter(LLMSettings.from_environment()).generate(request)
+                proposal = GeminiDraftingAdapter(settings).generate(request, consent=consent)
             except (ConfigurationError, DraftingError) as error:
                 proposal = deterministic_proposal(
                     request, note=f"Model unavailable: {error} A safe local fallback was used.",
@@ -326,7 +343,7 @@ class WebStore:
     ) -> ApplicationDraft:
         with self.database.transaction() as connection:
             return self._drafting(connection).revise(
-                DEMO_PROFILE_ID, workspace_id, selections,
+                self.profile_id, workspace_id, selections,
                 as_of=as_of, now=datetime.now(timezone.utc), edits=edits,
             )
 
@@ -335,7 +352,7 @@ class WebStore:
     ) -> ApplicationDraft:
         with self.database.transaction() as connection:
             return self._drafting(connection).approve(
-                DEMO_PROFILE_ID, draft_id,
+                self.profile_id, draft_id,
                 as_of=as_of, now=datetime.now(timezone.utc), reviewed_edits=reviewed_edits,
             )
 
@@ -360,7 +377,7 @@ class WebStore:
     ) -> tuple[ReminderProposal, ...]:
         with self.database.transaction() as connection:
             return self._reminders(connection).list_for_workspace(
-                DEMO_PROFILE_ID, workspace_id, now=now,
+                self.profile_id, workspace_id, now=now,
             )
 
     def propose_reminder(
@@ -369,23 +386,25 @@ class WebStore:
     ) -> ReminderProposal:
         with self.database.transaction() as connection:
             return self._reminders(connection).propose(
-                DEMO_PROFILE_ID, workspace_id, deadline_id, now=now,
+                self.profile_id, workspace_id, deadline_id, now=now,
                 lead_time=lead_time,
             )
 
     def approve_reminder(
         self, proposal_id: str, *, now: datetime, automatic_delivery: bool = False,
     ) -> ReminderProposal:
+        if automatic_delivery and self.account is not None:
+            raise ReminderError("External reminder delivery is unavailable for account workspaces.")
         with self.database.transaction() as connection:
             return self._reminders(connection).review(
-                DEMO_PROFILE_ID, proposal_id, approved=True, now=now,
+                self.profile_id, proposal_id, approved=True, now=now,
                 automatic_delivery=automatic_delivery,
             )
 
     def deny_reminder(self, proposal_id: str, *, now: datetime) -> ReminderProposal:
         with self.database.transaction() as connection:
             return self._reminders(connection).review(
-                DEMO_PROFILE_ID, proposal_id, approved=False, now=now,
+                self.profile_id, proposal_id, approved=False, now=now,
             )
 
     def recover_reminder_claim(
@@ -399,7 +418,7 @@ class WebStore:
             repository = SQLiteReminderRepository(connection)
             proposal = repository.get(proposal_id)
             if (
-                proposal is None or proposal.profile_id != DEMO_PROFILE_ID
+                proposal is None or proposal.profile_id != self.profile_id
                 or not proposal.delivery_claimed or proposal.status != ReminderStatus.APPROVED
                 or proposal.delivered_at is not None
             ):
@@ -417,7 +436,7 @@ class WebStore:
             })
             repository.save(recovered)
             SQLiteActivityRepository(connection).save(ActivityEvent(
-                id=str(uuid4()), profile_id=DEMO_PROFILE_ID,
+                id=str(uuid4()), profile_id=self.profile_id,
                 kind=ActivityKind.REMINDER_DELIVERY_FAILED, title="Interrupted reminder delivery recovered",
                 description="The sender was stopped and its n8n execution checked. The uncertain attempt was counted.",
                 occurred_at=now,
@@ -427,9 +446,11 @@ class WebStore:
     def retry_reminder_delivery(
         self, proposal_id: str, *, now: datetime,
     ) -> ReminderDeliveryResult:
+        if self.account is not None:
+            raise ReminderError("External reminder delivery is unavailable for account workspaces.")
         with self.database.transaction() as connection:
             proposal = SQLiteReminderRepository(connection).get(proposal_id)
-        if proposal is None or proposal.profile_id != DEMO_PROFILE_ID:
+        if proposal is None or proposal.profile_id != self.profile_id:
             raise ReminderError("The reminder proposal is unavailable.")
         if proposal.status != ReminderStatus.APPROVED:
             raise ReminderError("Only an approved reminder can be delivered.")
@@ -443,7 +464,7 @@ class WebStore:
         # Commit the atomic claim before the network call; all send paths share the lease.
         with self.database.transaction() as connection:
             service = self._reminders(connection)
-            service.invalidate_stale(DEMO_PROFILE_ID, proposal.workspace_id, now=now)
+            service.invalidate_stale(self.profile_id, proposal.workspace_id, now=now)
             current = SQLiteReminderRepository(connection).get(proposal.id)
             claimed = (
                 SQLiteReminderRepository(connection).claim_delivery(proposal.id, now=now)
@@ -468,12 +489,15 @@ class WebStore:
             delivery_error = None
         with self.database.transaction() as connection:
             updated = self._reminders(connection).record_delivery(
-                DEMO_PROFILE_ID, proposal.id, delivered=delivery_error is None,
+                self.profile_id, proposal.id, delivered=delivery_error is None,
                 error=delivery_error, now=now,
             )
         return ReminderDeliveryResult(updated, delivery_error)
 
     def n8n_webhook_status(self) -> tuple[bool, str]:
+        if self.account is not None:
+            return False, ("External reminder delivery is disabled for account workspaces. "
+                           "The existing n8n workflow uses a fixed demo recipient. Local approvals and calendar downloads are available.")
         try:
             settings = N8NSettings.from_environment()
         except N8NConfigurationError as error:
@@ -494,7 +518,7 @@ class WebStore:
 
     def record_checks(self, *, as_of: datetime) -> int:
         with self.database.transaction() as connection:
-            return self._catalog(connection).record_checks(DEMO_PROFILE_ID, as_of=as_of)
+            return self._catalog(connection).record_checks(self.profile_id, as_of=as_of)
 
     def update_profile(
         self, *, expected_version: int, display_name: str, goals: tuple[str, ...],
@@ -506,7 +530,7 @@ class WebStore:
                 SQLiteProfileRepository(connection), SQLiteActivityRepository(connection)
             )
             return service.update(
-                DEMO_PROFILE_ID, expected_version=expected_version, display_name=display_name,
+                self.profile_id, expected_version=expected_version, display_name=display_name,
                 goals=goals, values=values, confirm_changed_facts=confirm_changed_facts,
                 as_of=as_of,
             )
@@ -523,7 +547,7 @@ class WebStore:
                 SQLiteProfileRepository(connection), SQLitePreferenceRepository(connection),
                 SQLiteActivityRepository(connection),
             ).save(
-                DEMO_PROFILE_ID, expected_version=expected_version, raw_notes=raw_notes,
+                self.profile_id, expected_version=expected_version, raw_notes=raw_notes,
                 priority_categories=priority_categories, work_mode=work_mode,
                 min_hours_per_week=min_hours_per_week,
                 max_hours_per_week=max_hours_per_week, meeting_load=meeting_load,
@@ -551,15 +575,46 @@ class WebStore:
             return ProfileService(
                 SQLiteProfileRepository(connection), SQLiteActivityRepository(connection),
             ).apply_document_fields(
-                DEMO_PROFILE_ID, expected_version=expected_version, document=document,
+                self.profile_id, expected_version=expected_version, document=document,
                 confirmations=confirmations, confirmed=confirmed, as_of=as_of, now=now,
             )
 
-    @staticmethod
-    def propose_document_bundle(documents: tuple[DocumentText, ...]) -> DocumentProfileBundle:
-        from opportunity_hunter.infrastructure.document_llm import propose_document_bundle
+    def document_model_preview(self, documents: tuple[DocumentText, ...]):
+        from opportunity_hunter.infrastructure.config import LLMSettings
+        from opportunity_hunter.infrastructure.document_llm import GeminiDocumentProfiler
+        settings = LLMSettings.from_environment()
+        payload, truncated = GeminiDocumentProfiler(settings)._build_payload(documents)
+        return settings, payload, truncated
 
-        return propose_document_bundle(documents)
+    def draft_model_preview(self, workspace_id: str, *, as_of: datetime):
+        from opportunity_hunter.infrastructure.config import LLMSettings
+        with self.database.transaction() as connection:
+            request = self._drafting(connection).prepare(self.profile_id, workspace_id, as_of=as_of)
+        return LLMSettings.from_environment(), json.dumps(request.model_dump(mode="json"), ensure_ascii=False)
+
+    def _record_model_consent(self, consent: ModelConsent | None, *, settings, purpose: str, payload: str) -> None:
+        reviewed = require_consent(consent, profile_id=self.profile_id, provider=settings.provider,
+                                   model=settings.model, purpose=purpose, payload=payload)
+        with self.database.transaction() as connection:
+            if connection.execute("SELECT 1 FROM activity_events WHERE id=?", (reviewed.id,)).fetchone():
+                raise ConsentRequiredError("This sharing approval was already used. Review and approve a new attempt.")
+            SQLiteActivityRepository(connection).save(ActivityEvent(
+                id=reviewed.id, profile_id=self.profile_id, kind=ActivityKind.AI_SHARING_APPROVED,
+                title="AI sharing approved",
+                description=json.dumps({"provider": reviewed.provider, "model": reviewed.model,
+                    "purpose": reviewed.purpose, "payload_hash": reviewed.payload_hash,
+                    "policy_version": reviewed.policy_version}),
+                occurred_at=reviewed.approved_at))
+
+    def propose_document_bundle(self, documents: tuple[DocumentText, ...], *,
+                                use_model: bool = False, consent: ModelConsent | None = None) -> DocumentProfileBundle:
+        from opportunity_hunter.infrastructure.document_llm import propose_document_bundle
+        if not use_model:
+            return propose_document_bundle(documents)
+        settings, payload, _ = self.document_model_preview(documents)
+        self._record_model_consent(consent, settings=settings, purpose="document_profile", payload=payload)
+        return propose_document_bundle(documents, settings=settings, use_model=True,
+                                       consent=consent, profile_id=self.profile_id)
 
     def apply_document_bundle_and_preferences(
         self,
@@ -587,7 +642,7 @@ class WebStore:
             profile_repo = SQLiteProfileRepository(connection)
             activity_repo = SQLiteActivityRepository(connection)
             updated_profile = ProfileService(profile_repo, activity_repo).apply_document_bundle(
-                DEMO_PROFILE_ID,
+                self.profile_id,
                 expected_version=expected_profile_version,
                 documents=documents,
                 confirmations=confirmations,
@@ -602,7 +657,7 @@ class WebStore:
                 updated_preferences = PreferenceService(
                     profile_repo, SQLitePreferenceRepository(connection), activity_repo,
                 ).save(
-                    DEMO_PROFILE_ID,
+                    self.profile_id,
                     expected_version=expected_preferences_version,
                     raw_notes=raw_notes,
                     priority_categories=priority_categories,
@@ -655,7 +710,7 @@ class WebStore:
                     SQLiteEvaluationRepository(connection),
                     SQLiteActivityRepository(connection),
                 ).import_email(
-                    DEMO_PROFILE_ID, source, decision, as_of=as_of, now=now, verified_source=verified_source,
+                    self.profile_id, source, decision, as_of=as_of, now=now, verified_source=verified_source,
                 )
         except (DuplicateOpportunityError, SnapshotConflictError):
             raise EmailImportError(
@@ -668,7 +723,7 @@ class WebStore:
     ) -> LiveDiscoveryResult:
         # No database transaction is held while any network/model call runs.
         with self.database.transaction() as connection:
-            profile = SQLiteProfileRepository(connection).get(DEMO_PROFILE_ID)
+            profile = SQLiteProfileRepository(connection).get(self.profile_id)
             if profile is None:
                 raise ValueError("The local profile is unavailable.")
             known = SQLiteDiscoveryRepository(connection).known()
@@ -681,7 +736,7 @@ class WebStore:
             for candidate in result.candidates:
                 queue.save(candidate)
             SQLiteActivityRepository(connection).save(ActivityEvent(
-                id=result.trace.run.id, profile_id=DEMO_PROFILE_ID, kind=ActivityKind.AGENT_RUN,
+                id=result.trace.run.id, profile_id=self.profile_id, kind=ActivityKind.AGENT_RUN,
                 title="Live discovery finished", description=result.trace.run.summary,
                 occurred_at=result.trace.run.finished_at,
             ))

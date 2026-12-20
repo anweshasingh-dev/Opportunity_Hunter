@@ -1,9 +1,10 @@
 """Browser workflows for email review and approval-gated reminders."""
 
-from datetime import date, time
+from datetime import date, time, datetime
 from tests.support_verification import verified_email_source
 import tempfile
 import unittest
+from tests.support_identity import TEST_ACCOUNT
 from pathlib import Path
 from unittest.mock import patch
 
@@ -20,8 +21,18 @@ Apply at https://developers.google.com/machine-learning/crash-course
 """
 
 
+class FixedReminderClock(datetime):
+    @classmethod
+    def now(cls, tz=None):
+        instant = datetime.fromisoformat("2026-11-28T15:00:00+00:00")
+        return instant.astimezone(tz) if tz else instant.replace(tzinfo=None)
+
+
 class ReviewedWorkflowUITests(unittest.TestCase):
     def setUp(self) -> None:
+        identity = patch("opportunity_hunter.presentation.auth.require_identity", return_value=TEST_ACCOUNT)
+        identity.start()
+        self.addCleanup(identity.stop)
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         environment = patch.dict("os.environ", {
@@ -243,6 +254,7 @@ class ReviewedWorkflowUITests(unittest.TestCase):
             "Not eligibility" in item.value for item in self.app.caption
         ))
 
+    @patch("datetime.datetime", FixedReminderClock)
     def test_reminder_is_local_until_explicit_approval(self) -> None:
         self.app.multiselect(key="discover_categories").set_value(["internship"]).run()
         self.app.button(key="discover_save_internship-eligible").click().run()

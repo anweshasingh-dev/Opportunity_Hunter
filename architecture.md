@@ -629,3 +629,16 @@ integration requires `historyId` synchronization and full-resync recovery.
 
 See `docs/email-candidate-collector.md` for the contract, workflow boundaries,
 acceptance gates and user-owned n8n setup.
+
+## Account storage boundary
+
+The web entry point resolves a verified OIDC issuer/subject to a stable opaque
+account key before opening storage. WebStore binds the key to a separate SQLite
+database and account profile. All existing repositories operate inside that
+account database, including imported source text and discovery queues. Legacy
+shared storage is never automatically adopted. Anonymous demo keys are random
+per session. No private cache is shared across accounts.
+
+Private model adapters require a short-lived approval bound to the exact
+payload/provider/model/purpose/profile; the facade consumes an audit receipt
+before the attempt. See docs/account-privacy.md for operational limits.

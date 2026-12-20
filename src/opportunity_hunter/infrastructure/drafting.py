@@ -1,6 +1,7 @@
 """Bounded Gemini adapter that selects verified fact IDs without writing claims."""
 
 import json
+from opportunity_hunter.application.privacy import ModelConsent, require_consent
 
 from google import genai
 from google.genai import errors, types
@@ -40,8 +41,10 @@ class GeminiDraftingAdapter:
         if settings.model not in MODEL_RATES:
             raise DraftingError("The configured model has no approved drafting cost estimate.")
 
-    def generate(self, request: DraftRequest) -> DraftProposal:
+    def generate(self, request: DraftRequest, *, consent: ModelConsent | None = None) -> DraftProposal:
         payload = json.dumps(request.model_dump(mode="json"), ensure_ascii=False)
+        require_consent(consent, profile_id=request.profile_id, provider=self.settings.provider,
+                        model=self.settings.model, purpose="application_draft", payload=payload)
         schema = _DraftPlan.model_json_schema()
         input_rate, output_rate = MODEL_RATES[self.settings.model]
         input_bound = len(

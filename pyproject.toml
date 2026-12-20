@@ -17,7 +17,7 @@ dependencies = [
     "pytesseract>=0.3.13",
     "python-docx>=1.2.0",
     "python-dotenv>=1.2.4",
-    "streamlit>=1.67,<2",
+    "streamlit[auth]>=1.67,<2",
 ]
 
 [dependency-groups]
