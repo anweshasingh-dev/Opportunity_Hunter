@@ -59,7 +59,7 @@ Open the local URL printed by Streamlit, usually http://localhost:8501.
 
 The web app uses account-specific databases under data/web_demo_accounts; data/web_demo.db is legacy storage. Signed-in account data survives refreshes and restarts. Anonymous demo data belongs to one session and cannot be reopened from a fresh session. Browsing previews eligibility without adding history; Record eligibility checks stores a full run.
 
-Unsaved profile drafts stay in the current browser session after field changes and page navigation. Save profile is the only action that persists them to SQLite. The sidebar scenario date controls eligibility and deadlines; activity timestamps record actual action times.
+Unsaved profile drafts stay in the current browser session after field changes and page navigation. Save profile is the only action that persists them to SQLite. Demo matching uses the explicit scenario date; live accounts and reminder delivery use actual time. The saved sidebar display timezone changes presentation only.
 
 ## Find opportunities across approved sources
 
@@ -69,7 +69,7 @@ Keep your existing .env. Configure LLM_API_KEY for Gemini and OLOSTEP_API_KEY fo
 2. Choose internships, jobs, research conferences or learning opportunities. Inspect Queries and approved sources.
 3. Choose Olostep web search, or Approved-source scan to check seed pages without a search key.
 4. Click Find opportunities. Review the queued source text, category, requirements and deadlines.
-5. Set the sidebar scenario date to today, confirm your review and click Import into Discover. Bookmark separately if useful.
+5. In a synthetic demo, set its scenario date to today; live accounts use current time automatically. Confirm your review and click Import into Discover. Bookmark separately if useful.
 
 The query planner uses selected categories and up to two verified skills/interests. Only these short query terms go to Olostep; Gemini receives public page text without the applicant profile. Search results cannot expand the approved HTTPS host/path policy. Nine seed pages currently cover Google and Microsoft learning, CERN internship/graduate/professional programmes and ICML 2027. Programme overviews are not proof of an active vacancy.
 
@@ -87,7 +87,7 @@ The offline app still runs without keys. To test Gemini:
 
 1. Keep your local `.env` in the project root, or create it if it does not exist. Git ignores this file; never commit it.
 2. Set `LLM_API_KEY` locally; use `LLM_PROVIDER=gemini` and `LLM_MODEL=gemini-3.5-flash-lite`.
-3. Start or refresh the app and set the sidebar scenario date to today for live listings.
+3. Start or refresh the app. Live accounts use current time; synthetic demos can set their scenario date to today.
 4. Open Live sources and click Fetch and extract.
 5. Inspect the source quotes and the Review and import section. Choose the reviewed category and, when supported, the relevant participation deadline.
 6. Check the review confirmation and click Import into Discover, then Open Discover to inspect the listing.
@@ -178,7 +178,7 @@ app_pages/                       Thin Discover, Profile, Documents, Preferences,
 
 Domain logic has no dependency on SQLite, Streamlit or external providers. The application layer uses repository interfaces. The CLI wires those interfaces to concrete storage implementations.
 
-Run uv run ty check to type-check the full repository. The 201 tests cover application workspace persistence and UI, deterministic checklists, profile-fact locks, document extraction and OCR failure, preference separation, reviewed email import and duplicate prevention, recommendation lanes, live search contracts, bounded discovery, candidate persistence, reviewed imports, source history, replay protection, calendar-file generation, reminder approval, scheduled one-shot delivery, additive migration upgrades, rollback and all 24 labeled eligibility scenarios.
+Run uv run ty check to type-check the full repository. The 273 tests cover application workspace persistence and UI, deterministic checklists, profile-fact locks, document extraction and OCR failure, preference separation, reviewed email import and duplicate prevention, recommendation lanes, live search contracts, bounded discovery, candidate persistence, reviewed imports, source history, replay protection, calendar-file generation, reminder approval, scheduled one-shot delivery, additive migration upgrades, rollback and all 24 labeled eligibility scenarios.
 
 ## Evaluation and verification
 
@@ -265,3 +265,5 @@ Homingo Hackathon Edition 01 submissions close on **6 December 2026 at 11:59 pm 
 ## Repository state
 
 The repository is prepared for public hackathon review under the MIT License. Source code, tests, fixtures, documentation and curated README screenshots are versioned; local databases, credentials, virtual environments, generated screenshots and previews are excluded by `.gitignore`. Repository visibility and public video links must still be checked in a logged-out browser before submission.
+
+Reminder timing, timezone controls and scheduler diagnostics are documented in [reminder timing verification](docs/evaluations/reminder-timing.md).

@@ -3,6 +3,7 @@
 from datetime import date, datetime, time, timedelta, timezone
 
 import streamlit as st
+from opportunity_hunter.presentation.state import format_datetime
 from pydantic import ValidationError
 
 from opportunity_hunter.application.extraction import ExtractionError
@@ -16,7 +17,7 @@ from opportunity_hunter.domain.models.email_import import (
 from opportunity_hunter.domain.models.opportunity import OpportunityType
 from opportunity_hunter.infrastructure.email_import import EmailParseError
 from opportunity_hunter.presentation.state import current_store, focus_discover, scenario_time
-from opportunity_hunter.presentation.view_models.catalog import CATEGORY_LABELS, format_datetime
+from opportunity_hunter.presentation.view_models.catalog import CATEGORY_LABELS
 
 store = current_store()
 st.title("Import from email", anchor=False)

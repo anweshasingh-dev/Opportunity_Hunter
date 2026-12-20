@@ -4,7 +4,7 @@ import streamlit as st
 
 from opportunity_hunter.presentation.components.agent_runs import render_agent_runs
 from opportunity_hunter.presentation.state import current_store, scenario_time
-from opportunity_hunter.presentation.view_models.catalog import format_datetime
+from opportunity_hunter.presentation.state import format_datetime
 
 workspace = current_store().load(as_of=scenario_time())
 st.title("Activity", anchor=False)

@@ -8,6 +8,7 @@ from typing import Self
 
 from pydantic import Field, StrictBool, field_validator, model_validator
 
+from opportunity_hunter.domain.services.timekeeping import utc_datetime
 from opportunity_hunter.domain.models.common import (
     DomainModel,
     Identifier,
@@ -107,11 +108,11 @@ class ReminderProposal(DomainModel):
             self.workspace_id, self.deadline_id, self.payload_hash,
         ):
             raise ValueError("the reminder idempotency key does not match its payload")
-        if self.deadline_at <= self.created_at:
+        if utc_datetime(self.deadline_at) <= utc_datetime(self.created_at):
             raise ValueError("a reminder proposal must be created before its deadline")
-        if self.remind_at is not None and self.remind_at >= self.deadline_at:
+        if self.remind_at is not None and utc_datetime(self.remind_at) >= utc_datetime(self.deadline_at):
             raise ValueError("the reminder time must be before the deadline")
-        if self.reviewed_at is not None and self.reviewed_at < self.created_at:
+        if self.reviewed_at is not None and utc_datetime(self.reviewed_at) < utc_datetime(self.created_at):
             raise ValueError("review time cannot precede proposal creation")
         if self.status == ReminderStatus.PROPOSED:
             if self.reviewed_at is not None:
@@ -155,7 +156,7 @@ class ReminderProposal(DomainModel):
                 raise ValueError("delivery requires an explicit request and attempt timestamp")
             if self.delivery_error is not None:
                 raise ValueError("a delivered reminder cannot also have a delivery error")
-            if self.delivered_at < self.delivery_attempted_at:
+            if utc_datetime(self.delivered_at) < utc_datetime(self.delivery_attempted_at):
                 raise ValueError("delivery time cannot precede its attempt")
         if self.status == ReminderStatus.EXPIRED and self.delivered_at is not None:
             raise ValueError("a delivered reminder cannot be expired")

@@ -317,3 +317,64 @@ uv run python -m unittest tests.integration.test_workflows -v
 The tests cover exact-body signing, tamper detection, stale timestamps,
 HTTPS/localhost validation, missing configuration, non-2xx responses, one
 delivery attempt, failure retention and manual retry.
+
+## Timing, heartbeat and safe diagnostics - December 2026
+
+Account workspaces still disable the fixed-recipient n8n workflow. The worker
+below is for an explicitly configured legacy demo database. Do not point it at
+an account database to bypass that delivery restriction.
+
+Reminder claims compare exact UTC instants with integer microsecond precision.
+Both the due and expiry boundary use the same comparison; different stored
+offsets cannot change the result. Batch limits select the earliest actual
+scheduled instants. Legacy approved payloads, offsets, hashes and keys are not
+rewritten by migration 011.
+
+A lead-time day means 24 elapsed hours. Calculations go through UTC before
+converting back to the source zone, including daylight-saving transitions.
+Changing the display timezone never moves a deadline or reminder. The selected
+IANA display timezone is saved in the account database and includes the UTC
+offset when dates are displayed. Live accounts always match against current
+time; the synthetic scenario-date control is confined to demo accounts.
+Reminder delivery always uses actual time.
+
+The worker samples the clock before each send, including after database
+contention. It expires reminders whose deadline passes while waiting in a batch.
+If the system clock moves backwards before a request starts, it rearms that
+exact approval without sending early. Once network IO has started, it cannot be
+recalled; receiver deduplication and manual recovery remain necessary.
+
+Every started dispatch run records a durable heartbeat and counters in
+reminder_worker_runs. A running row without completion can indicate an interrupted
+worker. A failed run records a generic error code, not secrets or message text.
+The report includes late_count and max_dispatch_delay_seconds, measured from
+the scheduled reminder time to the start of each attempted webhook request.
+These values include scheduler/batch delay; they do not measure Gmail/Calendar
+delivery. An approval created inside its lead window is intentionally already
+due, so a positive delay alone does not establish a bug.
+
+Read-only operational checks, without loading provider credentials or sending:
+
+~~~powershell
+uv run opportunity-hunter-reminders --db data/web_demo.db --status --json
+uv run opportunity-hunter-reminders --db data/web_demo.db --dry-run --now "2026-12-12T18:29:00+00:00" --json
+~~~
+
+Status and dry-run do not claim/disarm reminders, write heartbeats, migrate the
+database, or create a missing database. Schemas too old to inspect reminder claims report that an upgrade is
+needed instead. Databases predating migration 011 have no heartbeat until an
+authorized worker run initializes that migration. The --now option is rejected without --dry-run, so a simulated
+future date cannot trigger actual delivery. Normal dispatch always uses a fresh
+real clock.
+
+A five-minute healthy scheduler usually starts attempts on the next check; it
+cannot promise exact-second email arrival. Diagnose an overdue reminder by
+checking the database path, armed/due counts, the last heartbeat, task enabled
+state and worker failures. A heartbeat over ten minutes old is flagged as stale.
+No heartbeat is evidence of no recorded check, not proof that a task is enabled
+or disabled. On Windows, inspect the actual task with Get-ScheduledTask and
+Get-ScheduledTaskInfo. No scheduler setting is changed automatically.
+
+A successful no-op still records a heartbeat. accepted_by_n8n means webhook
+acceptance only; downstream_delivery remains unconfirmed. The delivered count
+is retained only for compatibility.

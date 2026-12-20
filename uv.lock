@@ -879,6 +879,7 @@ dependencies = [
     { name = "python-docx" },
     { name = "python-dotenv" },
     { name = "streamlit", extra = ["auth"] },
+    { name = "tzdata" },
 ]
 
 [package.dev-dependencies]
@@ -897,6 +898,7 @@ requires-dist = [
     { name = "python-docx", specifier = ">=1.2.0" },
     { name = "python-dotenv", specifier = ">=1.2.4" },
     { name = "streamlit", extras = ["auth"], specifier = ">=1.67,<2" },
+    { name = "tzdata", specifier = ">=2025.2" },
 ]
 
 [package.metadata.requires-dev]

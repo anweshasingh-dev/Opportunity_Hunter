@@ -18,6 +18,7 @@ dependencies = [
     "python-docx>=1.2.0",
     "python-dotenv>=1.2.4",
     "streamlit[auth]>=1.67,<2",
+    "tzdata>=2025.2",
 ]
 
 [dependency-groups]

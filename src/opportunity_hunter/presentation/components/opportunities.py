@@ -1,13 +1,14 @@
 """Opportunity cards and detail view shared by Discover and Saved."""
 
 import streamlit as st
+from opportunity_hunter.presentation.state import format_datetime
 
 from opportunity_hunter.application.catalog import OpportunityMatch
 from opportunity_hunter.domain.models.eligibility import EligibilityStatus
 from opportunity_hunter.infrastructure.web_store import WebStore
 from opportunity_hunter.presentation.view_models.catalog import (
     AVAILABILITY_LABELS, CATEGORY_LABELS, CHECK_LABELS,
-    format_datetime, format_value,
+    format_value,
 )
 
 
@@ -244,7 +245,7 @@ def render_detail(match: OpportunityMatch, store: WebStore, *, origin: str) -> N
         st.text(opportunity.source.text)
     st.caption(
         f"Profile version {evaluation.profile_version} · Rule version {evaluation.rule_version} · "
-        f"Scenario time {format_datetime(evaluation.evaluated_at)}"
+        f"Evaluated at {format_datetime(evaluation.evaluated_at)}"
     )
     st.download_button(
         "Download eligibility report", evaluation.model_dump_json(indent=2),

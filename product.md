@@ -401,3 +401,17 @@ demo n8n workflow must not send account data.
 
 Acceptance: two account sessions cannot read or modify each other's data;
 unapproved private model requests fail before a provider client is created.
+
+## 19. Reminder timing and observability
+
+Reminder scheduling compares actual UTC instants at due and expiry boundaries.
+Lead-time days mean 24 elapsed hours across DST. Legacy approved payloads must
+remain valid through additive migrations. Concurrent workers and manual delivery
+share an atomic claim. Recheck expiry and real time immediately before dispatch.
+
+Live accounts use real-time matching; only synthetic demos expose a scenario date.
+The user can choose a persistent IANA display timezone without rescheduling.
+Worker heartbeats expose scheduled-check freshness and dispatch delay separately
+from webhook acceptance and unconfirmed downstream delivery. Simulated CLI time
+is allowed only in a no-send dry run. Verification must use isolated databases
+and fake senders unless a real delivery is separately authorized.

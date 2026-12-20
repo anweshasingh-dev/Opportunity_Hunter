@@ -14,7 +14,7 @@ from opportunity_hunter.domain.models.reminder import ReminderStatus
 from opportunity_hunter.domain.models.profile import ProfileField, VerificationState
 from opportunity_hunter.presentation.animation import render_open_mail_animation
 from opportunity_hunter.presentation.state import current_store, scenario_time
-from opportunity_hunter.presentation.view_models.catalog import format_datetime
+from opportunity_hunter.presentation.state import format_datetime
 
 
 STATE_LABELS = {
@@ -236,6 +236,8 @@ st.subheader("Deadline & reminders", anchor=False)
 st.caption(
     "Save the deadline to your calendar, then prepare and approve a reminder when you are ready."
 )
+from opportunity_hunter.presentation.components.worker_status import render_worker_status
+render_worker_status(store, now=datetime.now(timezone.utc))
 if deadline is None:
     st.info(
         "This listing has no reviewed fixed deadline. Rolling or unknown availability cannot "
@@ -307,7 +309,7 @@ else:
                 )
                 st.markdown("#### Plan a reminder")
             st.caption(
-                "Choose the lead time. You will review the exact message before approval."
+                "Each day means 24 elapsed hours. You will review the exact message and time before approval."
             )
             lead_days = st.segmented_control(
                 "Remind me before the deadline",

@@ -3,6 +3,7 @@
 from datetime import datetime, timezone
 
 import streamlit as st
+from opportunity_hunter.presentation.state import format_datetime
 from pydantic import ValidationError
 
 from opportunity_hunter.domain.models.opportunity import CommunicationLoad, OpportunityType
@@ -12,7 +13,7 @@ from opportunity_hunter.domain.models.preferences import (
 )
 from opportunity_hunter.domain.services.preferences import PreferenceParser
 from opportunity_hunter.presentation.state import current_store, scenario_time
-from opportunity_hunter.presentation.view_models.catalog import CATEGORY_LABELS, format_datetime
+from opportunity_hunter.presentation.view_models.catalog import CATEGORY_LABELS
 
 WORK_MODE_LABELS = {
     WorkModePreference.REMOTE: "Remote preferred",

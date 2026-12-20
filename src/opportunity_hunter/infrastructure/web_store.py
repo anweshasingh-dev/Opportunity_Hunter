@@ -126,7 +126,7 @@ class Workspace:
 
 
 class WebStore:
-    schema_version: ClassVar[int] = 10
+    schema_version: ClassVar[int] = 11
 
     def __init__(self, settings: WebSettings, *, account: AccountIdentity | None = None) -> None:
         # A signed-in account is bound to its storage here, before any repository is opened.
@@ -749,3 +749,22 @@ class WebStore:
     def dismiss_discovery_candidate(self, candidate_id: str) -> None:
         with self.database.transaction() as connection:
             SQLiteDiscoveryRepository(connection).dismiss(candidate_id)
+
+    def display_timezone(self) -> str:
+        from opportunity_hunter.domain.services.timekeeping import DEFAULT_TIMEZONE, validate_timezone
+        with self.database.transaction() as connection:
+            row = connection.execute("SELECT timezone FROM workspace_timezones WHERE profile_id=?",
+                                     (self.profile_id,)).fetchone()
+        return validate_timezone(row["timezone"]) if row else DEFAULT_TIMEZONE
+
+    def set_display_timezone(self, name: str) -> None:
+        from opportunity_hunter.domain.services.timekeeping import validate_timezone
+        name = validate_timezone(name)
+        with self.database.transaction() as connection:
+            connection.execute("INSERT INTO workspace_timezones(profile_id,timezone) VALUES(?,?) "
+                               "ON CONFLICT(profile_id) DO UPDATE SET timezone=excluded.timezone",
+                               (self.profile_id, name))
+
+    def reminder_worker_status(self, *, now: datetime):
+        from opportunity_hunter.infrastructure.reminder_status import read_worker_status
+        return read_worker_status(self.database, now=now)

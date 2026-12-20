@@ -4,6 +4,7 @@ import sqlite3
 from hashlib import sha256
 
 import streamlit as st
+from opportunity_hunter.presentation.state import format_datetime
 
 from opportunity_hunter.application.ingestion import ImportDecision, ImportReviewError
 from opportunity_hunter.domain.models.extraction import LivePreview
@@ -11,7 +12,7 @@ from opportunity_hunter.domain.models.opportunity import OpportunityType
 from opportunity_hunter.domain.services.normalization import normalize_extraction
 from opportunity_hunter.infrastructure.web_store import WebStore
 from opportunity_hunter.presentation.state import focus_discover, scenario_time
-from opportunity_hunter.presentation.view_models.catalog import CATEGORY_LABELS, format_datetime, format_value
+from opportunity_hunter.presentation.view_models.catalog import CATEGORY_LABELS, format_value
 
 
 def review_key(preview: LivePreview) -> str:

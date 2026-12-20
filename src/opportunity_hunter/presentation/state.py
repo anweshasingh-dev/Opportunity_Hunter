@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import date, datetime, time
 from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
+from opportunity_hunter.domain.services.timekeeping import utc_now
 
 import streamlit as st
 
@@ -15,7 +16,7 @@ if TYPE_CHECKING:
 def initialize() -> WebStore:
     store = current_store()
     defaults = {
-        "scenario_date": date(2026, 11, 28),
+        "scenario_date": date(2026, 11, 28) if store.account and store.account.is_demo else utc_now().date(),
         "selected_opportunity": None,
         "selected_application": None,
         "discover_view": "all",
@@ -30,6 +31,7 @@ def initialize() -> WebStore:
     if st.session_state.get("initialized_store") != identity:
         store.initialize()
         st.session_state["initialized_store"] = identity
+        st.session_state["display_timezone"] = store.display_timezone()
     return store
 
 
@@ -44,6 +46,10 @@ def current_store() -> WebStore:
 
 
 def scenario_time() -> datetime:
+    # The scenario selector is confined to synthetic demo accounts.
+    from opportunity_hunter.presentation.auth import require_identity
+    if not require_identity().is_demo:
+        return utc_now()
     return datetime.combine(
         st.session_state["scenario_date"], time(20, 30), tzinfo=ZoneInfo("Asia/Kolkata")
     )
@@ -70,3 +76,7 @@ def focus_discover(*, view: str, opportunity_id: str | None = None) -> None:
     st.session_state["discover_limit"] = "all"
     st.session_state["selected_opportunity"] = opportunity_id
     st.session_state["detail_origin"] = "discover"
+
+def format_datetime(value: datetime) -> str:
+    from opportunity_hunter.presentation.view_models.catalog import format_datetime as render_time
+    return render_time(value, st.session_state.get("display_timezone", "Asia/Kolkata"))

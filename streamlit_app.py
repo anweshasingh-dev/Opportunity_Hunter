@@ -30,10 +30,19 @@ with st.sidebar:
     from opportunity_hunter.presentation.auth import render_account
     if store.account is not None:
         render_account(store.account)
-    st.date_input(
-        "Scenario date", key="scenario_date",
-        help="Eligibility and deadlines use 20:30 IST on this date. Activity uses actual action times.",
-    )
+    from opportunity_hunter.domain.services.timekeeping import DISPLAY_TIMEZONES
+    st.selectbox("Display timezone", DISPLAY_TIMEZONES, key="display_timezone",
+        on_change=lambda: store.set_display_timezone(st.session_state["display_timezone"]),
+        help="Changes displayed times only. Reminder schedules keep the same instant.")
+    if st.session_state["display_timezone"] not in DISPLAY_TIMEZONES:
+        st.error("Choose a supported display timezone.")
+        st.stop()
+    if store.account is not None and store.account.is_demo:
+        st.date_input("Demo scenario date", key="scenario_date",
+            help="Synthetic eligibility checks use 20:30 Asia/Kolkata. Reminder scheduling always uses real time.")
+        st.caption("Demo matching uses the scenario date. Reminder scheduling uses the real clock.")
+    else:
+        st.caption("Matching and reminders use the real current time.")
     with st.expander("About this demo"):
         st.markdown(
             "- Covers 9 categories: internships, jobs, research conferences, learning, "

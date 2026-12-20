@@ -4,7 +4,7 @@ import sqlite3
 from contextlib import contextmanager
 from importlib.resources import files
 from pathlib import Path
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
 
 
 class Database:
@@ -45,3 +45,12 @@ class Database:
                         f"BEGIN IMMEDIATE;\n{script.read_text(encoding='utf-8')}\n"
                         f"PRAGMA user_version = {version};\nCOMMIT;"
                     )
+
+    @contextmanager
+    def readonly(self) -> Generator[sqlite3.Connection]:
+        connection = sqlite3.connect(self.path.resolve().as_uri() + "?mode=ro", uri=True, timeout=5)
+        connection.row_factory = sqlite3.Row
+        try:
+            yield connection
+        finally:
+            connection.close()

@@ -3,6 +3,7 @@
 from datetime import datetime, timezone
 from enum import StrEnum
 from zoneinfo import ZoneInfo
+from opportunity_hunter.domain.services.timekeeping import utc_datetime, validate_timezone
 
 from opportunity_hunter.application.catalog import OpportunityMatch
 from opportunity_hunter.domain.models.eligibility import (
@@ -76,8 +77,10 @@ RECOMMENDATION_LANE_DESCRIPTIONS = {
 }
 
 
-def format_datetime(value: datetime) -> str:
-    return value.astimezone(ZoneInfo("Asia/Kolkata")).strftime("%d %b %Y, %H:%M IST")
+def format_datetime(value: datetime, timezone_name: str = "Asia/Kolkata") -> str:
+    local = utc_datetime(value).astimezone(ZoneInfo(validate_timezone(timezone_name)))
+    offset = local.strftime("%z")
+    return local.strftime("%d %b %Y, %H:%M %Z") + f" (UTC{offset[:3]}:{offset[3:]})"
 
 
 def format_value(value: FactValue | None) -> str:

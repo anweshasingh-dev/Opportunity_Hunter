@@ -4,7 +4,7 @@ import streamlit as st
 
 from opportunity_hunter.application.discovery_agent import AgentTrace
 from opportunity_hunter.domain.models.agent import AgentDatum, AgentRunStatus
-from opportunity_hunter.presentation.view_models.catalog import format_datetime
+from opportunity_hunter.presentation.state import format_datetime
 
 
 def _format_data(values: tuple[AgentDatum, ...]) -> str:

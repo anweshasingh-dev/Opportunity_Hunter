@@ -13,6 +13,7 @@ from opportunity_hunter.application.ports import (
 from opportunity_hunter.domain.models.activity import ActivityEvent, ActivityKind
 from opportunity_hunter.domain.models.application import ApplicationWorkspace, ChecklistItemState
 from opportunity_hunter.domain.models.common import aware_datetime
+from opportunity_hunter.domain.services.timekeeping import utc_datetime
 from opportunity_hunter.domain.models.opportunity import (
     DeadlinePolicy,
     Opportunity,
@@ -123,12 +124,13 @@ class ReminderService:
                 "Reminders require the listing's reviewed primary deadline. "
                 "Rolling or unknown availability cannot be scheduled."
             )
-        if deadline.at <= now:
+        if utc_datetime(deadline.at) <= utc_datetime(now):
             raise ReminderError("This deadline has already passed; no reminder can be prepared.")
         # Keep the target stable even when it is already in the past. In that
         # case the approved reminder is simply due on the worker's next run.
         self.invalidate_stale(profile_id, workspace_id, now=now)
-        remind_at = deadline.at - lead_time
+        # A day means 24 elapsed hours even across DST; retain the source offset in the approved payload.
+        remind_at = (utc_datetime(deadline.at) - lead_time).astimezone(deadline.at.tzinfo)
         subject, message = build_reminder_message(workspace, opportunity, deadline)
         payload_hash = reminder_payload_hash(
             profile_id=profile_id, workspace_id=workspace.id,
@@ -186,7 +188,7 @@ class ReminderService:
             raise ReminderError("This reminder is outdated. Prepare and review a fresh proposal.")
         if proposal.status != ReminderStatus.PROPOSED:
             raise ReminderError("Only a proposed reminder can be reviewed.")
-        if proposal.deadline_at <= now:
+        if utc_datetime(proposal.deadline_at) <= utc_datetime(now):
             expired = ReminderProposal.model_validate({
                 **proposal.model_dump(), "status": ReminderStatus.EXPIRED,
             })
@@ -228,7 +230,7 @@ class ReminderService:
                 proposal.status in {ReminderStatus.PROPOSED, ReminderStatus.APPROVED}
                 and proposal.delivered_at is None
                 and not proposal.delivery_claimed
-                and proposal.deadline_at <= now
+                and utc_datetime(proposal.deadline_at) <= utc_datetime(now)
             ):
                 updated = ReminderProposal.model_validate({
                     **proposal.model_dump(),
@@ -251,9 +253,12 @@ class ReminderService:
 
     def record_delivery(
         self, profile_id: str, proposal_id: str, *, delivered: bool,
-        now: datetime, error: str | None = None,
+        now: datetime, error: str | None = None, attempted_at: datetime | None = None,
     ) -> ReminderProposal:
         aware_datetime(now)
+        attempt = utc_datetime(attempted_at or now)
+        if attempt > utc_datetime(now):
+            raise ReminderError("Delivery completion cannot precede its attempt.")
         proposal = self._owned(profile_id, proposal_id)
         if proposal.status != ReminderStatus.APPROVED:
             raise ReminderError("Only an approved reminder can be delivered.")
@@ -268,7 +273,7 @@ class ReminderService:
             **proposal.model_dump(),
             "delivery_requested": True,
             "delivery_attempts": proposal.delivery_attempts + 1,
-            "delivery_attempted_at": now,
+            "delivery_attempted_at": attempt,
             "delivered_at": now if delivered else None,
             "delivery_error": safe_error,
             "automatic_delivery": False,
@@ -307,7 +312,7 @@ class ReminderService:
         ):
             return "The official source changed. Review the updated application and prepare a new reminder."
         deadline = opportunity.primary_deadline
-        if deadline is None or deadline.id != proposal.deadline_id or deadline.at != proposal.deadline_at:
+        if deadline is None or deadline.id != proposal.deadline_id or utc_datetime(deadline.at) != utc_datetime(proposal.deadline_at):
             return "The reviewed primary deadline changed."
         subject, message = build_reminder_message(workspace, opportunity, deadline)
         if (subject, message) != (proposal.subject, proposal.message):

@@ -37,7 +37,7 @@ Core web storage configuration comes from process environment variables. The sep
 
 - OPPORTUNITY_HUNTER_DB: base storage path; defaults to data/web_demo.db. The web app derives separate account databases under data/web_demo_accounts and never opens that legacy file.
 - OPPORTUNITY_HUNTER_FIXTURES: optional fixture directory; defaults to fixtures.
-- The sidebar scenario date defaults to 28 Nov 2026; all checks use 20:30 IST on that date.
+- Demo accounts alone show a scenario date (28 Nov 2026 at 20:30 Asia/Kolkata). Live accounts use real current time. Reminder delivery always uses actual time. The sidebar display timezone is saved per account and changes presentation only.
 - The CLI continues to use its own database at data/opportunity_hunter.db.
 - Stop the local web server with Ctrl+C in its terminal.
 
@@ -106,7 +106,7 @@ HTTPS is required except for localhost. Then approval shows the automatic-delive
 
 The scheduler is required for automation: checking the automatic-delivery option or keeping Streamlit open does not run the worker. Make sure the Windows scheduled task is configured **and enabled** when automatic reminder email and downstream calendar creation are wanted. When that task is disabled, reminders remain stored and no n8n execution or usage is triggered.
 
-Set the sidebar scenario date to today when reviewing live opportunities; the initial date remains fixed for repeatable synthetic scenarios. Importing the same reviewed preview again is idempotent. A refreshed source can create a new immutable snapshot without duplicating the listing, and an older preview cannot replace a newer source.
+Live accounts use current time automatically. In a synthetic demo, set its scenario date to today when reviewing live opportunities; the initial demo date remains fixed for repeatable scenarios. Importing the same reviewed preview again is idempotent. A refreshed source can create a new immutable snapshot without duplicating the listing, and an older preview cannot replace a newer source.
 
 The original CLI does not load `.env`. Direct Google OAuth, app-owned Calendar event updates and Crustdata integrations remain pending; their keys are not required for discovery, documents, email import or local reminders. The optional n8n instance stores its own demo Google credentials separately from this repository. Secret values are never shown in the interface or errors.
 
@@ -175,3 +175,5 @@ Fixture URLs use example.org and are explicitly synthetic. Live discovery must u
 - No required feature depends exclusively on expiring promotional credit.
 - Missing optional credentials cause a visible degraded mode, not a crash.
 - The eventual README contains exact install, run, test and demo commands.
+
+Inspect worker freshness without sending: `uv run opportunity-hunter-reminders --db data/web_demo.db --status --json`. See [reminder timing verification](docs/evaluations/reminder-timing.md) for behavior and operational limits.

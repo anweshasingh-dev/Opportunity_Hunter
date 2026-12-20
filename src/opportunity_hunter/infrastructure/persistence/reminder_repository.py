@@ -2,6 +2,7 @@
 
 import sqlite3
 from datetime import datetime
+from opportunity_hunter.domain.services.timekeeping import stored_instant, utc_datetime
 
 from opportunity_hunter.domain.models.reminder import ReminderProposal, ReminderStatus
 
@@ -16,6 +17,7 @@ ALLOWED_TRANSITIONS = {
 class SQLiteReminderRepository:
     def __init__(self, connection: sqlite3.Connection) -> None:
         self.connection = connection
+        connection.create_function("reminder_instant", 1, stored_instant, deterministic=True)
 
     def save(self, proposal: ReminderProposal) -> None:
         existing = self.get(proposal.id)
@@ -68,7 +70,7 @@ class SQLiteReminderRepository:
     def list_for_workspace(self, workspace_id: str) -> tuple[ReminderProposal, ...]:
         rows = self.connection.execute(
             "SELECT payload FROM reminder_proposals WHERE workspace_id=? "
-            "ORDER BY deadline_at, created_at, id",
+            "ORDER BY reminder_instant(deadline_at), reminder_instant(created_at), id",
             (workspace_id,),
         )
         return tuple(ReminderProposal.model_validate_json(row["payload"]) for row in rows)
@@ -76,7 +78,7 @@ class SQLiteReminderRepository:
     def list_for_profile(self, profile_id: str) -> tuple[ReminderProposal, ...]:
         rows = self.connection.execute(
             "SELECT payload FROM reminder_proposals WHERE profile_id=? "
-            "ORDER BY created_at DESC, id",
+            "ORDER BY reminder_instant(created_at) DESC, id",
             (profile_id,),
         )
         return tuple(ReminderProposal.model_validate_json(row["payload"]) for row in rows)
@@ -90,15 +92,16 @@ class SQLiteReminderRepository:
         send the same reminder. A crashed worker leaves the reminder disarmed for
         deliberate manual recovery instead of an unsafe automatic retry.
         """
-        if not 1 <= limit <= 200:
+        now = utc_datetime(now)
+        if type(limit) is not int or not 1 <= limit <= 200:
             raise ValueError("reminder claim limit must be between 1 and 200")
         rows = self.connection.execute(
             "UPDATE reminder_proposals SET automatic_delivery=0, delivery_claimed=1 "
             "WHERE id IN ("
             "SELECT id FROM reminder_proposals "
             "WHERE status=? AND automatic_delivery=1 AND delivery_attempts=0 AND delivery_claimed=0 "
-            "AND remind_at IS NOT NULL AND julianday(remind_at)<=julianday(?) AND julianday(deadline_at)>julianday(?) "
-            "ORDER BY remind_at, created_at, id LIMIT ?"
+            "AND remind_at IS NOT NULL AND reminder_instant(remind_at)<=reminder_instant(?) AND reminder_instant(deadline_at)>reminder_instant(?) "
+            "ORDER BY reminder_instant(remind_at), reminder_instant(created_at), id LIMIT ?"
             ") AND automatic_delivery=1 RETURNING payload",
             (ReminderStatus.APPROVED.value, now.isoformat(), now.isoformat(), limit),
         ).fetchall()
@@ -121,10 +124,11 @@ class SQLiteReminderRepository:
 
     def claim_delivery(self, proposal_id: str, *, now: datetime) -> ReminderProposal | None:
         """Atomically reserve one manual attempt; allow one initial attempt and one retry."""
+        now = utc_datetime(now)
         row = self.connection.execute(
             "UPDATE reminder_proposals SET automatic_delivery=0, delivery_claimed=1 "
             "WHERE id=? AND status=? AND delivery_claimed=0 AND delivery_attempts<2 "
-            "AND julianday(deadline_at)>julianday(?) RETURNING payload",
+            "AND reminder_instant(deadline_at)>reminder_instant(?) RETURNING payload",
             (proposal_id, ReminderStatus.APPROVED.value, now.isoformat()),
         ).fetchone()
         if row is None:
@@ -140,3 +144,14 @@ class SQLiteReminderRepository:
         })
         self.save(updated)
         return updated
+
+    def schedule_counts(self, *, now: datetime) -> dict[str, int]:
+        at = utc_datetime(now).isoformat()
+        row = self.connection.execute(
+            "SELECT COUNT(*) AS armed,"
+            "SUM(CASE WHEN reminder_instant(remind_at)<=reminder_instant(?) "
+            "AND reminder_instant(deadline_at)>reminder_instant(?) THEN 1 ELSE 0 END) AS due,"
+            "SUM(CASE WHEN reminder_instant(deadline_at)<=reminder_instant(?) THEN 1 ELSE 0 END) AS expired_armed "
+            "FROM reminder_proposals WHERE status='approved' AND automatic_delivery=1 "
+            "AND delivery_claimed=0 AND delivery_attempts=0", (at, at, at)).fetchone()
+        return {key: int(row[key] or 0) for key in ("armed", "due", "expired_armed")}
